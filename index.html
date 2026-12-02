@@ -2166,9 +2166,10 @@ const BOARD_EN={notice:'Notice',gallery:'Photo Gallery',press:'Press',call:'Proj
 function mediaPage(k,idx){const a=BOARD[k],lab=findMenu(k)[1][1];const pics=p=>k==='gallery'?p.im:p.pages;
  if(idx!=null&&a[idx]){const p=a[idx];return plainPost(k,p,lab,pics(p)||[])}
  return `<section>${stit(lab,BOARD_EN[k])}<p style="font-size:15px;margin-bottom:16px">전체 <b style="color:var(--g)">${a.length}</b>건</p>${a.length?`<div class="mgrid">${a.map((p,i)=>`<a class="mcard${k==='newsletter'?' nlc':''}" href="#/${k}/${i}"><div class="ph">${pics(p)[0]?`<img src="${pics(p)[0]}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div><div class="tx"><small>${p.d}</small><b>${esc(p.t)}</b></div></a>`).join('')}</div>`:'<p class="empty">등록된 게시물이 없습니다.</p>'}</section>`}
+function vidDrv(v){return (String(v||'').match(/drive\.google\.com\/file\/d\/([\w-]{20,})/)||[])[1]}
 function vidYT(v){return (String(v||'').match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)||[])[1]}
-function vidThumb(p){const y=vidYT(p.v);if(p.p)return `<img src="${p.p}" alt="" loading="lazy">`;if(y)return `<img src="https://img.youtube.com/vi/${y}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">`;return `<video src="${p.v}#t=2" preload="metadata" muted playsinline></video>`}
-function vidPlayer(p,auto){const y=vidYT(p.v);return y?`<iframe src="https://www.youtube.com/embed/${y}${auto?'?autoplay=1':''}" allow="autoplay; fullscreen" allowfullscreen></iframe>`:`<video src="${p.v}" ${p.p?`poster="${p.p}"`:''} controls controlslist="nodownload noremoteplayback" disablepictureinpicture disableremoteplayback playsinline preload="metadata" ${auto?'autoplay':''} onplay="this.volume=1" oncontextmenu="return false"></video>`}
+function vidThumb(p){const y=vidYT(p.v),g=vidDrv(p.v);if(p.p)return `<img src="${p.p}" alt="" loading="lazy">`;if(g)return `<img src="https://drive.google.com/thumbnail?id=${g}&sz=w640" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.opacity=0">`;if(y)return `<img src="https://img.youtube.com/vi/${y}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">`;return `<video src="${p.v}#t=2" preload="metadata" muted playsinline></video>`}
+function vidPlayer(p,auto){const y=vidYT(p.v),g=vidDrv(p.v);if(g)return `<iframe src="https://drive.google.com/file/d/${g}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`;return y?`<iframe src="https://www.youtube.com/embed/${y}${auto?'?autoplay=1':''}" allow="autoplay; fullscreen" allowfullscreen></iframe>`:`<video src="${p.v}" ${p.p?`poster="${p.p}"`:''} controls controlslist="nodownload noremoteplayback" disablepictureinpicture disableremoteplayback playsinline preload="metadata" ${auto?'autoplay':''} onplay="this.volume=1" oncontextmenu="return false"></video>`}
 function vidNew(p){const a=BOARD.video;return a.length>1&&p.d===a.reduce((m,x)=>x.d>m?x.d:m,'')}
 function vidInfo(p,i,n){return `<div class="vf-meta"><span class="vchip">${esc(p.c||'홍보영상')}</span>${vidNew(p)?'<span class="vnew">NEW</span>':''}<span class="vno">${String(n-i).padStart(2,'0')} / ${String(n).padStart(2,'0')}</span></div><h3>${esc(p.t)}</h3><p class="vf-sub">등록일 ${p.d}${p.len?` · 재생시간 ${p.len}`:''} · 춘해보건대학교 앵커사업단</p>${p.b?`<p class="vf-desc">${esc(p.b)}</p>`:''}${p.cr?`<p class="vf-cr"><span>♪</span>${esc(p.cr)}</p>`:''}`}
 function vidPick(i,el){const a=BOARD.video,p=a[i];if(!p)return;const f=document.getElementById('vfeat');if(!f)return;f.querySelector('.vf-play').innerHTML=vidPlayer(p,true);f.querySelector('.vf-info').innerHTML=vidInfo(p,i,a.length);document.querySelectorAll('.vlist .vpost').forEach((c,j)=>c.classList.toggle('cur',j===i));f.scrollIntoView({behavior:'smooth',block:'start'})}
@@ -2332,7 +2333,7 @@ const SCHEMA={
  press:[['t','기사 제목'],['d','보도일','date'],['src','매체명'],['u','기사 원문 주소','url'],['b','요약','area']],
  gallery:[['t','제목'],['d','등록일','date'],['b','본문','area'],['im','사진','images']],
  newsletter:[['t','제목'],['d','발행일','date'],['b','소개','area'],['pages','뉴스레터 쪽 이미지','images']],
- video:[['t','제목'],['d','등록일','date'],['v','영상 주소(mp4 주소 또는 유튜브 주소)','url'],['b','설명','area']],
+ video:[['t','제목'],['d','등록일','date'],['c','분류(예: 뮤직비디오·홍보영상·소개영상)'],['v','영상','video'],['b','설명','area'],['cr','작사·작곡 등 표기(선택)']],
  programs:[['t','프로그램명'],['d','접수 시작','date'],['close','접수 마감(비우면 상시)','date'],['term','운영기간(예: 2026. 12. 1. ~ 12. 20.)'],['n','모집 대상·인원'],['place','장소(선택)'],['org','주관(선택)'],['b','프로그램 소개','area'],['im','사진(첫 장이 대표 사진)','images'],['u','신청·공지 주소(선택)','url']],
  jobs:[['t','공고 제목'],['org','기관','text','춘해보건대학교 산학협력단'],['dept','부서','text','앵커사업단'],['pos','직책·직무'],['n','채용 인원','num','1'],['emp','고용형태'],['career','경력'],['edu','학력'],['pay','급여'],['place','근무지','text','울산 울주군 웅촌면'],['open','접수 시작','dt'],['close','접수 마감','dt'],['term','계약 기간'],['start','임용 예정'],['work','담당 업무 (한 줄에 하나: 아이콘|업무명|설명)','lines'],['req','필수 자격 (한 줄에 하나)','lines'],['pref','우대 사항 (한 줄에 하나)','lines'],['major','모집 전공(선택)'],['apply','원문·접수 주소(선택)','url']]
 };
@@ -2384,6 +2385,13 @@ async function shrink(f){if(!/^image\/(jpeg|png|webp)$/.test(f.type))return f;
  const bm=await createImageBitmap(f);const mx=2000,s=Math.min(1,mx/Math.max(bm.width,bm.height));if(s===1&&f.size<1.5e6)return f;
  const c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bm,0,0,c.width,c.height);
  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));return new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'})}
+async function vidUpload(f,on){const s=await api({a:'vinit',name:f.name,mime:f.type||'video/mp4',size:f.size,o:location.origin});const url=s.url,CH=8*1048576;let st=0,id=null;
+ while(st<f.size){const en=Math.min(st+CH,f.size);let r=null;
+  for(let t=0;;t++){try{r=await fetch(url,{method:'PUT',headers:{'Content-Range':`bytes ${st}-${en-1}/${f.size}`},body:f.slice(st,en)});if(r.status>=500)throw new Error(r.status);break}catch(e){if(t>=4)throw e;await new Promise(z=>setTimeout(z,1500*(t+1)))}}
+  if(r.status===308){const rg=r.headers.get('Range');st=rg?+rg.split('-')[1]+1:en;on(st/f.size);continue}
+  if(r.ok){const j=await r.json();id=j.id;on(1);break}
+  throw new Error('upload '+r.status)}
+ if(!id)throw new Error('no id');const d=await api({a:'vdone',id});return d.url}
 async function upload(f){f=await shrink(f);if(f.size>30e6){alert(f.name+' — 30MB가 넘는 파일은 올릴 수 없습니다.');throw new Error('big')}
  const j=await api({a:'up',name:f.name,mime:f.type||'application/octet-stream',b64:await fileB64(f)});return {n:f.name,u:j.url}}
 
@@ -2410,6 +2418,12 @@ const css=document.createElement('style');css.textContent=`
 .adm-thumbs img{width:100%;height:100%;object-fit:cover}.adm-thumbs button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:13px;line-height:22px;padding:0}
 .adm-files li{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 0}.adm-files button{color:#c62828;font-size:13px}
 .adm-note{font-size:12px;color:#778;margin-top:4px}
+.adm-vup{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.adm-vbtn{display:inline-block;background:#1d4f9a;color:#fff;border-radius:9px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer}.adm-vbtn:hover{background:#163f7c}
+.adm-prog{position:relative;height:26px;border-radius:8px;background:#eef1f5;overflow:hidden;margin-top:8px}.adm-prog i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#4f8be0,#1d4f9a);transition:width .3s}.adm-prog b{position:relative;display:block;text-align:center;font-size:12.5px;line-height:26px;color:#0a1f44}
+.adm-sec{border:1px solid #e3e8ef;border-radius:12px;padding:14px 16px;margin-bottom:14px}.adm-sec>b{font-size:15px;color:#0a1f44}.adm-sec small{color:#778}
+.adm-row{display:flex;gap:10px;margin-top:10px}.adm-row>.adm-f{flex:1}@media(max-width:600px){.adm-row{flex-direction:column;gap:0}}
+.adm-tbl{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px}.adm-tbl th,.adm-tbl td{border-bottom:1px solid #eef1f5;padding:7px 6px;text-align:left}.adm-tbl th{color:#556;font-weight:600;background:#f7f9fc}
+.adm-tbl em{font-style:normal;font-size:11px;background:#1d4f9a;color:#fff;border-radius:6px;padding:1px 6px}.adm-tbl em.me{background:#2e7d32}.adm-tbl button.del{color:#c62828;font-size:13px}
 .adm-busy{opacity:.6;pointer-events:none}
 body.adm-edit #app [data-ae]{outline:1px dashed rgba(29,79,154,.55);outline-offset:2px;cursor:text}
 body.adm-edit #app [data-ae]:focus{outline:2px solid #1d4f9a;background:rgba(255,248,200,.35)}
@@ -2426,10 +2440,42 @@ function modal(html,cls){const bg=document.createElement('div');bg.className='ad
 function openLogin(){const m=modal(`<h3>🔐 관리자 로그인</h3>
  <label class="adm-f"><span>아이디</span><input type="text" id="admId" autocomplete="username"></label>
  <label class="adm-f"><span>비밀번호</span><input type="password" id="admPw" autocomplete="current-password"></label>
+ <p class="adm-note" style="text-align:right"><a href="#" data-fg style="color:#1d4f9a;text-decoration:underline">비밀번호를 잊으셨나요?</a></p>
  <div class="adm-btns"><button data-x>취소</button><button class="pri" data-ok>로그인</button></div>`,'sm');
+ m.querySelector('[data-fg]').onclick=e=>{e.preventDefault();const id=m.querySelector('#admId').value.trim();m.remove();openForgot(id)};
  const go=async()=>{const box=m.firstChild;box.classList.add('adm-busy');try{const r=await fetch(ADM_API,{method:'POST',body:JSON.stringify({a:'login',id:m.querySelector('#admId').value.trim(),pw:m.querySelector('#admPw').value})});const j=await r.json();
-  if(!j.ok){alert(j.msg);box.classList.remove('adm-busy');return}tk=j.tk;try{sessionStorage.setItem('adm_tk',tk)}catch(e){}m.remove();dock();load(true)}catch(e){alert('서버에 연결하지 못했습니다.');box.classList.remove('adm-busy')}};
+  if(!j.ok){alert(j.msg);box.classList.remove('adm-busy');return}tk=j.tk;try{sessionStorage.setItem('adm_tk',tk)}catch(e){}m.remove();dock();load(true);if(j.tmp){alert('임시 비밀번호로 로그인했습니다.\n보안을 위해 지금 새 비밀번호로 바꿔 주세요.\n(「현재 비밀번호」에는 방금 입력한 임시 비밀번호를 넣으세요.)');openPw()}else if(j.noEmail){alert('관리자 이메일이 아직 등록되지 않았습니다.\n비밀번호를 잊었을 때 임시 비밀번호를 받을 이메일을 등록해 주세요.');openAdmins()}}catch(e){alert('서버에 연결하지 못했습니다.');box.classList.remove('adm-busy')}};
  m.querySelector('[data-x]').onclick=()=>m.remove();m.querySelector('[data-ok]').onclick=go;m.querySelector('#admPw').onkeydown=e=>{if(e.key==='Enter')go()};m.querySelector('#admId').focus()}
+function openForgot(id){const m=modal(`<h3>🔑 비밀번호 찾기</h3>
+ <p class="adm-note" style="font-size:14px;color:#445;margin:0 0 14px">아이디와 등록한 관리자 이메일을 입력하면 그 이메일로 <b>임시 비밀번호</b>(30분 유효)를 보내 드립니다.</p>
+ <label class="adm-f"><span>아이디</span><input type="text" id="fgId" autocomplete="username" value="${escA(id||'')}"></label>
+ <label class="adm-f"><span>등록한 이메일</span><input type="text" id="fgEm" autocomplete="email" placeholder="예: name@ch.ac.kr"></label>
+ <div class="adm-btns"><button data-x>취소</button><button class="pri" data-ok>임시 비밀번호 받기</button></div>`,'sm');
+ m.querySelector('[data-x]').onclick=()=>m.remove();
+ m.querySelector('[data-ok]').onclick=async()=>{const i=m.querySelector('#fgId').value.trim(),e=m.querySelector('#fgEm').value.trim();if(!i||!e){alert('아이디와 이메일을 모두 입력해 주세요.');return}
+  const box=m.firstChild;box.classList.add('adm-busy');try{const r=await fetch(ADM_API,{method:'POST',body:JSON.stringify({a:'reset',id:i,email:e})});const j=await r.json();alert(j.msg||'처리했습니다.');if(j.ok){m.remove();openLogin()}else box.classList.remove('adm-busy')}catch(x){alert('서버에 연결하지 못했습니다.');box.classList.remove('adm-busy')}};
+ (id?m.querySelector('#fgEm'):m.querySelector('#fgId')).focus()}
+function openAdmins(){const m=modal(`<h3>👥 관리자 관리</h3><div data-body><p class="adm-note">불러오는 중…</p></div><div class="adm-btns"><button data-x>닫기</button></div>`);
+ m.querySelector('[data-x]').onclick=()=>m.remove();
+ const fmt=s=>s?String(s).slice(0,10).replace(/-/g,'.'):'-';
+ const paint=(list)=>{const me=list.find(x=>x.me)||{};const ko=(a,b)=>((!!b.main)-(!!a.main))||String(a.name||a.id).localeCompare(String(b.name||b.id),'ko');list=list.slice().sort(ko);
+  m.querySelector('[data-body]').innerHTML=`
+  <div class="adm-sec"><b>내 정보</b> <small>(${escA(me.id||'')})</small>
+   <div class="adm-row"><label class="adm-f"><span>이름</span><input type="text" id="meNm" value="${escA(me.name||'')}"></label><label class="adm-f"><span>이메일 (비밀번호 찾기용)</span><input type="text" id="meEm" value="${escA(me.email||'')}" placeholder="name@ch.ac.kr"></label></div>
+   <div class="adm-btns" style="margin-top:0"><button class="pri" data-me>내 정보 저장</button></div></div>
+  <div class="adm-sec"><b>관리자 목록</b> <small>(${list.length}명)</small>
+   <table class="adm-tbl"><thead><tr><th>아이디</th><th>이름</th><th>이메일</th><th>최근 로그인</th><th></th></tr></thead><tbody>${list.map(x=>`<tr><td>${escA(x.id)}${x.main?' <em>대표</em>':''}${x.me?' <em class="me">나</em>':''}</td><td>${escA(x.name||'-')}</td><td>${escA(x.email||'미등록')}</td><td>${fmt(x.last)}</td><td>${x.main||x.me?'':`<button class="del" data-del="${escA(x.id)}">삭제</button>`}</td></tr>`).join('')}</tbody></table></div>
+  <div class="adm-sec"><b>관리자 추가</b>
+   <p class="adm-note" style="margin:4px 0 10px">추가하면 입력한 이메일로 아이디와 처음 비밀번호가 발송됩니다. 받은 분은 로그인 후 「비밀번호 변경」에서 바꾸면 됩니다.</p>
+   <div class="adm-row"><label class="adm-f"><span>아이디 (영문·숫자 3~30자)</span><input type="text" id="adId" autocomplete="off"></label><label class="adm-f"><span>이름</span><input type="text" id="adNm"></label></div>
+   <label class="adm-f"><span>이메일</span><input type="text" id="adEm" placeholder="name@ch.ac.kr"></label>
+   <div class="adm-btns" style="margin-top:0"><button class="pri" data-add>추가하고 비밀번호 메일 보내기</button></div></div>`;
+  const busy=async fn=>{const box=m.firstChild;box.classList.add('adm-busy');try{await fn()}catch(e){}box.classList.remove('adm-busy')};
+  m.querySelector('[data-me]').onclick=()=>busy(async()=>{const j=await api({a:'adminMe',name:m.querySelector('#meNm').value,email:m.querySelector('#meEm').value});alert('내 정보를 저장했습니다.');paint(j.list)});
+  m.querySelector('[data-add]').onclick=()=>busy(async()=>{const id=m.querySelector('#adId').value.trim(),nm=m.querySelector('#adNm').value.trim(),em=m.querySelector('#adEm').value.trim();if(!id||!em){alert('아이디와 이메일을 입력해 주세요.');return}
+   if(!confirm(`관리자 「${nm||id}」(${id})를 추가하고 ${em} 로 비밀번호를 보낼까요?`))return;const j=await api({a:'adminAdd',id,name:nm,email:em});alert('관리자를 추가하고 비밀번호 메일을 보냈습니다.');paint(j.list)});
+  m.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>busy(async()=>{if(!confirm(`관리자 「${b.dataset.del}」을(를) 삭제할까요? 삭제하면 그 아이디로 더 이상 로그인할 수 없습니다.`))return;const j=await api({a:'adminDel',id:b.dataset.del});paint(j.list)}))};
+ api({a:'admins'}).then(j=>paint(j.list)).catch(()=>m.remove())}
 function logoutLocal(){tk=null;try{sessionStorage.removeItem('adm_tk')}catch(e){}editOff(true);const d=document.querySelector('.adm-dock');d&&d.remove();rerender()}
 function openPw(){const m=modal(`<h3>비밀번호 변경</h3>
  <label class="adm-f"><span>현재 비밀번호</span><input type="password" id="pw0" autocomplete="current-password"></label>
@@ -2440,8 +2486,8 @@ function openPw(){const m=modal(`<h3>비밀번호 변경</h3>
  m.querySelector('[data-ok]').onclick=async()=>{const a=m.querySelector('#pw1').value;if(a!==m.querySelector('#pw2').value){alert('새 비밀번호가 서로 다릅니다.');return}
   try{await api({a:'pw',old:m.querySelector('#pw0').value,nw:a});alert('비밀번호를 변경했습니다.');m.remove()}catch(e){}}}
 function dock(){if(document.querySelector('.adm-dock'))return;const d=document.createElement('div');d.className='adm-dock adm-x notranslate';d.setAttribute('translate','no');d.setAttribute('data-adm','');
- d.innerHTML=`<b>🔐 관리자</b><button data-e>✏️ 화면 편집</button><button data-p>비밀번호 변경</button><button data-o>로그아웃</button>`;document.body.appendChild(d);
- d.querySelector('[data-e]').onclick=()=>editing?editOff():editOn();d.querySelector('[data-p]').onclick=openPw;
+ d.innerHTML=`<b>🔐 관리자</b><button data-e>✏️ 화면 편집</button><button data-a>👥 관리자 관리</button><button data-p>비밀번호 변경</button><button data-o>로그아웃</button>`;document.body.appendChild(d);
+ d.querySelector('[data-e]').onclick=()=>editing?editOff():editOn();d.querySelector('[data-p]').onclick=()=>openPw();d.querySelector('[data-a]').onclick=openAdmins;
  d.querySelector('[data-o]').onclick=async()=>{if(pend.size&&!confirm('저장하지 않은 화면 편집이 있습니다. 로그아웃할까요?'))return;try{await api({a:'logout'})}catch(e){}logoutLocal()};
  decorate()}
 function footLink(){const f=document.querySelector('footer .fbot .inner>div:last-child')||document.querySelector('footer');if(!f||f.querySelector('.adm-flink'))return;const b=document.createElement('button');b.className='adm-flink notranslate';b.setAttribute('translate','no');b.textContent='관리자';b.onclick=()=>isAdm()?alert('이미 관리자로 로그인되어 있습니다.'):openLogin();f.appendChild(b)}
@@ -2469,6 +2515,7 @@ function editor(k,p){const isNew=!p;p=p||{};const F=sch(k);
   if(ty==='lines')return `<label class="adm-f"><span>${lab}</span><textarea class="ln" data-f="${f}">${escA((v||[]).map(x=>Array.isArray(x)?x.join('|'):x).join('\n'))}</textarea></label>`;
   if(ty==='images')return `<div class="adm-f"><span>${lab}</span><div class="adm-thumbs" data-th="${f}"></div><input type="file" accept="image/*" multiple data-up="${f}"><p class="adm-note">사진은 자동으로 알맞은 크기로 줄여서 올립니다. 얼굴이 드러난 사진은 초상권에 유의하세요.</p></div>`;
   if(ty==='files')return `<div class="adm-f"><span>${lab}</span><ul class="adm-files" data-fl="${f}"></ul><input type="file" multiple data-up="${f}"><p class="adm-note">한글(HWP)·PDF 등 서식 파일을 올리면 내려받기 링크가 만들어집니다.</p></div>`;
+  if(ty==='video')return `<div class="adm-f"><span>${lab}</span><div class="adm-vup"><label class="adm-vbtn">📤 영상 파일 바로 올리기<input type="file" accept="video/*" data-vup="${f}" hidden></label><span class="adm-note">또는 아래 칸에 유튜브 주소를 붙여 넣으세요</span></div><input type="url" data-f="${f}" value="${escA(v)}" placeholder="유튜브 주소 (영상 파일을 올리면 자동으로 채워집니다)"><div class="adm-prog" data-pg="${f}" hidden><i></i><b></b></div><p class="adm-note">영상 파일(mp4 등, 2GB까지)을 고르면 바로 올라가고 재생 주소가 자동으로 들어갑니다. 올린 영상은 홈페이지에서 재생만 되고 내려받기는 막혀 있습니다. 올리는 동안 이 창을 닫지 마세요.</p></div>`;
   const it=ty==='date'?'date':ty==='dt'?'datetime-local':ty==='num'?'number':ty==='url'?'url':'text';
   return `<label class="adm-f"><span>${lab}</span><input type="${it}" data-f="${f}" value="${escA(ty==='dt'?dtv(v):v)}"></label>`};
  const m=modal(`<h3>${BOARDS[k]} · ${isNew?'새 글쓰기':'글 수정'}</h3>${F.map(fld).join('')}<div class="adm-btns"><button data-x>취소</button><button class="pri" data-ok>저장</button></div>`);
@@ -2476,6 +2523,12 @@ function editor(k,p){const isNew=!p;p=p||{};const F=sch(k);
   if(ty==='files'){const ul=m.querySelector(`[data-fl="${f}"]`);ul.innerHTML=state[f].map((x,i)=>`<li>📎 ${x.u?`<a href="${escA(x.u)}" target="_blank">${escA(x.n)}</a>`:escA(x.n)+' <small>(파일 없음·이름만)</small>'} <button data-rm="${i}">삭제</button></li>`).join('');ul.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{state[f].splice(+b.dataset.rm,1);paint()})}})};paint();
  m.querySelectorAll('[data-up]').forEach(inp=>inp.onchange=async()=>{const f=inp.dataset.up,ty=F.find(x=>x[0]===f)[2];const box=m.firstChild;box.classList.add('adm-busy');
   try{for(const file of inp.files){const r=await upload(file);if(ty==='images')state[f].push(r.u);else state[f].push(r)}}catch(e){}box.classList.remove('adm-busy');inp.value='';paint()});
+ m.querySelectorAll('[data-vup]').forEach(inp=>inp.onchange=async()=>{const file=inp.files[0];if(!file)return;if(file.size>2e9){alert('2GB가 넘는 영상은 올릴 수 없습니다. 유튜브에 올린 뒤 주소를 넣어 주세요.');inp.value='';return}
+  const f=inp.dataset.vup,pg=m.querySelector(`[data-pg="${f}"]`),bar=pg.querySelector('i'),tx=pg.querySelector('b'),ok=m.querySelector('[data-ok]'),fi=m.querySelector(`[data-f="${f}"]`);pg.hidden=false;ok.disabled=true;
+  const on=r=>{bar.style.width=(r*100).toFixed(1)+'%';tx.textContent=`올리는 중… ${(r*100).toFixed(0)}% (${(file.size*r/1048576).toFixed(0)} / ${(file.size/1048576).toFixed(0)}MB)`};on(0);
+  try{const u=await vidUpload(file,on);fi.value=u;tx.textContent='✅ 올리기 완료 — 「저장」을 누르면 게시됩니다.';const tf=m.querySelector('[data-f="t"]');if(tf&&!tf.value)tf.value=file.name.replace(/\.\w+$/,'')}
+  catch(e){console.warn(e);tx.textContent='❌ 올리지 못했습니다. 다시 시도하거나 유튜브 주소를 넣어 주세요.';bar.style.width='0'}
+  ok.disabled=false;inp.value=''});
  m.querySelector('[data-x]').onclick=()=>{if(confirm('작성 중인 내용을 닫을까요?'))m.remove()};
  m.querySelector('[data-ok]').onclick=async()=>{const o={};F.forEach(([f,,ty])=>{if(ty==='images'||ty==='files'){o[f]=state[f].map(x=>ty==='files'?(x.u?{n:x.n,u:x.u}:x.n):x);return}
    const el=m.querySelector(`[data-f="${f}"]`);let v=el.value;if(ty==='lines'){v=v.split('\n').map(s=>s.trim()).filter(Boolean);if(f==='work')v=v.map(s=>{const a=s.split('|').map(x=>x.trim());return a.length>=3?a.slice(0,3):['📌',a[0],a[1]||'']})}
