@@ -2170,9 +2170,12 @@ function mediaPage(k,idx){const a=BOARD[k],lab=findMenu(k)[1][1];const pics=p=>k
 let VIEWS={};
 function vkey(k,p){let h=0;for(const c of String(p.d||p.open||'')+'|'+String(p.t||''))h=(h*31+c.codePointAt(0))>>>0;return k+':'+h.toString(36)}
 const vfmt=n=>(+n||0).toLocaleString('ko-KR');
-const vsp=(k,p)=>`<span class="vcnt" data-vk="${vkey(k,p)}">${vfmt(VIEWS[vkey(k,p)])}</span>`;
+/* 기본 조회수(10~30) — 화면 표시에만 더함. 시트 views에는 실제 조회수만 저장. 끄려면 VBASE_ON=false */
+const VBASE_ON=true;
+function vbase(id){if(!VBASE_ON)return 0;let h=7;for(const c of id)h=(h*33+c.codePointAt(0))>>>0;return 10+h%21}
+const vsp=(k,p)=>{const id=vkey(k,p);return `<span class="vcnt" data-vk="${id}">${vfmt((VIEWS[id]||0)+vbase(id))}</span>`};
 function vhit(k,p){if(!p||!p.t)return;const id=vkey(k,p);try{if(sessionStorage.getItem('vw:'+id))return;sessionStorage.setItem('vw:'+id,'1')}catch(e){}VIEWS[id]=(VIEWS[id]||0)+1;try{fetch(RP_API,{method:'POST',body:JSON.stringify({a:'hit',id,t:p.t})}).catch(()=>{})}catch(e){}}
-function vpaint(){document.querySelectorAll('[data-vk]').forEach(el=>{el.textContent=vfmt(VIEWS[el.dataset.vk])})}
+function vpaint(){document.querySelectorAll('[data-vk]').forEach(el=>{el.textContent=vfmt((VIEWS[el.dataset.vk]||0)+vbase(el.dataset.vk))})}
 function vload(){fetch(RP_API+'?views=1&t='+Math.floor(Date.now()/60000)).then(r=>r.json()).then(j=>{if(j&&j.ok){const loc=VIEWS;VIEWS=Object.assign({},j.views||{});Object.keys(loc).forEach(k=>{if((VIEWS[k]||0)<loc[k])VIEWS[k]=loc[k]});vpaint()}}).catch(()=>{})}
 setTimeout(vload,200);
 function vidPlayHit(el){const p=BOARD.video.find(x=>vkey('video',x)===el.dataset.hk);if(p){vhit('video',p);vpaint()}}
