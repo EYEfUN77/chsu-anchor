@@ -171,6 +171,8 @@ html:not([lang=ko]) .topbar .tc{font-size:12.5px;padding:5px 10px}html:not([lang
 .gwrap{display:grid;grid-template-columns:1fr 1.6fr;gap:60px}
 .ghead{font-size:33px;line-height:1.45;font-weight:800;letter-spacing:-.5px}.ghead em{font-style:normal;color:var(--g)}
 .gbody p{font-size:19px;line-height:1.95;color:#444;margin-bottom:18px}
+.gphoto{margin:40px 0 0;max-width:340px}.gphoto img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:20px;box-shadow:0 18px 40px rgba(15,61,122,.18)}.gphoto figcaption{margin-top:14px;font-size:16px;color:#666}.gphoto figcaption b{color:var(--t);font-size:19px;margin-left:4px}
+@media(max-width:900px){.gphoto{max-width:240px;margin-top:24px}}
 .gbody .gintro{font-size:22px;font-weight:700;color:var(--t)}
 .gbody .gsign{text-align:right;margin-top:30px;color:#555}.gsign b{display:inline-block;margin-left:14px;font-size:25px;color:var(--t);letter-spacing:2px}
 @media(max-width:900px){.gwrap{grid-template-columns:1fr;gap:24px}.gban{height:220px}.gban span{font-size:44px}.ghead{font-size:28px}}
@@ -1923,7 +1925,8 @@ const PAGES={
  <section>${stit('사업단장 인사말','Greeting')}
   <div class="gban">${ART('greet')}<div class="gfade"></div><img class="gwm" src="img/앵커_워드마크.svg" alt="ANCHOR"></div>
   <div class="gwrap">
-   <h3 class="ghead">춘해보건대학교 앵커사업단<br>홈페이지를 방문해주신 여러분을<br><em>진심으로 환영합니다.</em></h3>
+   <div class="gleft"><h3 class="ghead">춘해보건대학교 앵커사업단<br>홈페이지를 방문해주신 여러분을<br><em>진심으로 환영합니다.</em></h3>
+   <figure class="gphoto"><img src="img/사업단장_김기홍.jpg" alt="춘해보건대학교 앵커사업단장 김기홍" loading="lazy"><figcaption>춘해보건대학교 앵커사업단장 <b>김기홍</b></figcaption></figure></div>
    <div class="gbody">
     <p class="gintro">춘해보건대학교 앵커사업단장 김기홍입니다.</p>
     <p>울산은 대한민국 산업 발전을 이끌어 온 도시이자, 이제는 초고령사회 진입과 청년 인구 유출, 늘어나는 의료·돌봄 수요라는 새로운 과제와 마주하고 있습니다. 시민 누구나 살던 곳에서 건강하게 배우고 일하며 머물 수 있는 도시를 만드는 일은 이제 지역과 대학이 함께 풀어야 할 공동의 과제가 되었습니다.</p>
