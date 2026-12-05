@@ -2285,6 +2285,7 @@ function route(){const h=location.hash.replace(/^#\/?/,'').split('/');const id=h
  $('#app').innerHTML=html;scrollTo(0,0);
  document.querySelectorAll('.gnb>li').forEach((li,i)=>li.classList.toggle('cur',!!id&&MENU[i].c.some(c=>c[0]===id)));
  const t=findMenu(id);const ctr=id==='center'?(CENTERS.find(x=>x.k===h[1])||CENTERS[0]):null;document.title=t?`${t[1][1]} | 춘해보건대학교 앵커사업단`:ctr?`${ctr.n} | 춘해보건대학교 앵커사업단`:id==='calendar'?'바탕화면 달력 | 춘해보건대학교 앵커사업단':'춘해보건대학교 앵커사업단';
+ if(t&&h[1]!=null&&h[1]!==''){const dh=document.querySelector('#app .rp-h h3, #app .jb-hero h3, #app .pgin h3');if(dh&&dh.textContent.trim())document.title=`${dh.textContent.trim()} - ${t[1][1]} | 춘해보건대학교 앵커사업단`}
  if(id==='calendar')dcI=0;
  if(!id||(!t&&!ctr))homeInit();else{clearInterval(heroT);clearInterval(dynT);clearInterval(progT)}}
 /* 로고: 영문 줄 자간을 줄여 국문 폭에 맞춤(자동 조정) */
