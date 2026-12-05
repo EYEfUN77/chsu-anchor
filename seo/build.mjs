@@ -14,7 +14,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const OUT = path.resolve(ROOT, process.argv[2] || '_site');
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'seo/seo.config.json'), 'utf8'));
-const DOMAIN = (fs.existsSync(path.join(ROOT, 'CNAME')) ? fs.readFileSync(path.join(ROOT, 'CNAME'), 'utf8').trim() : '') || 'chsu-anchor.eyefun.org';
+const DOMAIN = (fs.existsSync(path.join(ROOT, 'CNAME')) ? fs.readFileSync(path.join(ROOT, 'CNAME'), 'utf8').trim() : '') || 'anchor.eyefun.org';
 const ORIGIN = 'https://' + DOMAIN;
 const EXCLUDE = new Set(['.git', '.github', 'seo', '_site', 'node_modules', 'README.md', 'package.json', 'package-lock.json', '.gitignore']);
 
@@ -46,9 +46,10 @@ const LOCAL = `http://127.0.0.1:${server.address().port}/`;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => (r.request().resourceType() === 'document' ? r.abort() : r.continue()));
+await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { const q = r.request(); if (q.resourceType() === 'document') return r.abort(); if (q.method() === 'POST' && /"a":"hit"/.test(q.postData() || '')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); return r.continue(); });
 await page.goto(LOCAL, { waitUntil: 'load' });
-await page.waitForTimeout(500);
+await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+await page.waitForTimeout(1500);
 
 const menu = await page.evaluate(() => MENU.map(m => ({ t: m.t, c: m.c.map(c => [c[0], c[1]]) })));
 const boards = await page.evaluate(() => { const o = {}; try { for (const k of Object.keys(BOARD)) o[k] = BOARD[k].map(p => ({ t: p.t, d: p.d, src: p.src || '' })); } catch {} return o; });
@@ -62,15 +63,18 @@ while (queue.length) {
   if (pages.has(r)) continue;
   await page.evaluate(h => { location.hash = h; }, '#/' + r);
   await page.waitForTimeout(r ? 150 : 400);
+  if (/\/\d+$/.test(r)) await page.waitForFunction(() => { const l = document.querySelector('#app .rp-load'); return !l || !/불러오는/.test(l.textContent); }, null, { timeout: 12000 }).catch(() => console.warn('⚠ 본문 대기 시간 초과: ' + r));
   const d = await page.evaluate(() => {
     const app = document.querySelector('#app');
     const cont = app.querySelector('.cont') || app;
-    const th = /\/\d+$/.test(location.hash) ? cont.querySelector('.tbl th.l, .eqd h4, h4') : null;
+    const th = /\/\d+$/.test(location.hash) ? cont.querySelector('.rp-h h3, .jb-hero h3, .pgin h3, .tbl th.l, .eqd h4, h4') : null;
+    const dm = /\/\d+$/.test(location.hash) ? ((cont.querySelector('.rp-meta, .jb-hero, .pgin') || {}).textContent || '').match(/(20\d\d)[-.]\s?(\d{1,2})[-.]\s?(\d{1,2})/) : null;
+    const date = dm ? `${dm[1]}-${dm[2].padStart(2, '0')}-${dm[3].padStart(2, '0')}` : '';
     const cl = cont.cloneNode(true); cl.querySelectorAll('.stit, script, style').forEach(e => e.remove());
     document.body.appendChild(cl); const text = cl.innerText; cl.remove();
     const links = [...document.querySelectorAll('a[href^="#/"]')].map(a => a.getAttribute('href').replace(/^#\/?/, '').replace(/\/$/, ''));
     const img = [...cont.querySelectorAll('img')].map(i => i.getAttribute('src')).find(s => s && !/\.svg$/i.test(s));
-    return { html: app.innerHTML, title: document.title, detail: th ? th.textContent.trim() : '', text, links, img };
+    return { html: app.innerHTML, title: document.title, detail: th ? th.textContent.trim() : '', date, text, links, img };
   });
   // 게시물 상세 주소가 목록 주소와 같은 화면을 보여주면(없는 번호) 건너뜀
   pages.set(r, d);
@@ -107,9 +111,9 @@ function build(r, d, { notFound = false } = {}) {
   const ogImg = ORIGIN + '/' + (d.img && !/^https?:/.test(d.img) ? d.img : cfg.ogImage).replace(/^\//, '');
   const v = cfg.verification || {};
   const ld = !r ? `<script type="application/ld+json">${JSON.stringify({
-    '@context': 'https://schema.org', '@type': 'Organization', name: cfg.siteName, alternateName: cfg.siteNameEn, url: ORIGIN + '/',
+    '@context': 'https://schema.org', '@type': ['Organization', 'EducationalOrganization'], '@id': ORIGIN + '/#org', name: cfg.siteName, alternateName: [cfg.siteNameEn, '춘해보건대 앵커사업단', 'CHSU ANCHOR'], url: ORIGIN + '/', description: cfg.description, email: cfg.email || undefined, sameAs: cfg.sameAs || undefined,
     logo: ORIGIN + '/apple-touch-icon.png', telephone: cfg.telephone,
-    address: { '@type': 'PostalAddress', streetAddress: cfg.address, addressCountry: 'KR' },
+    address: { '@type': 'PostalAddress', streetAddress: cfg.address, addressLocality: '울주군', addressRegion: '울산광역시', postalCode: cfg.postalCode || undefined, addressCountry: 'KR' },
     parentOrganization: { '@type': 'CollegeOrUniversity', name: cfg.parentOrganization, url: cfg.parentUrl }
   })}</script>` : `<script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
@@ -164,7 +168,7 @@ fs.writeFileSync(path.join(OUT, '404.html'), build('', pages.get(''), { notFound
 const pri = r => (!r ? '1.0' : r.includes('/') ? '0.5' : '0.8');
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${routes.map(r => `  <url><loc>${urlOf(r)}</loc><lastmod>${lastmod}</lastmod><priority>${pri(r)}</priority></url>`).join('\n')}
+${routes.map(r => `  <url><loc>${urlOf(r)}</loc><lastmod>${(pages.get(r) || {}).date || lastmod}</lastmod><priority>${pri(r)}</priority></url>`).join('\n')}
 </urlset>
 `);
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *
