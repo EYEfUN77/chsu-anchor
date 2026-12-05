@@ -6,7 +6,8 @@
 <title>춘해보건대학교 앵커사업단</title>
 <meta name="description" content="춘해보건대학교 지역성장 인재양성체계(앵커) 사업단 홈페이지">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/img/app/icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{--g:#1f5fd1;--g2:#3b82f6;--gl:#e8f0fc;--dk:#0a1f44;--b:#1d4f9a;--t:#1b1f1d;--m:#6b736f;--line:#e3e7e5;--w:1240px}
@@ -1017,7 +1018,7 @@ header,header.on,header.sub{height:108px}
  <div class="fbot"><div class="inner">
   <a href="#/" class="logo"><div><b class="lg-line"><img class="lg-full lg-w" src="img/앵커_로고_흰색.svg" alt="춘해보건대학교 ANCHOR 사업단"><img class="lg-full lg-b" src="img/앵커_로고_파랑.svg" alt=""></b><small>CHOONHAE HEALTH SCIENCES UNIVERSITY ANCHOR PROJECT GROUP</small></div></a>
   <div>울산광역시 울주군 웅촌면 대학길 9 춘해보건대학교 앵커사업단 &nbsp; Tel : 052-270-0480<br>COPYRIGHT © 2026 춘해보건대학교 앵커사업단. ALL RIGHTS RESERVED.</div>
-  <div class="sns"><a href="#/video" title="유튜브">▶</a><a href="#/press" title="블로그">B</a><a href="#/notice" title="인스타그램">◎</a></div>
+  <div class="sns"><a href="#/video" title="홍보영상" aria-label="홍보영상">▶</a><a href="#/press" title="언론보도" aria-label="언론보도">B</a><a href="#/notice" title="공지사항" aria-label="공지사항">◎</a></div>
  </div></div>
 </footer>
 
@@ -1525,7 +1526,7 @@ function home(){
  const slides=[['돌봄은 늘, 배움은 계속, 성공은 모두의 것','춘해보건대학교 ANCHOR사업단'],['울산에 닻을 내려, 모두에게 닿는다','보건의료·휴먼서비스 인재 정주 거점'],['동남권 6개 대학 보건의료 빅데이터로','AI·DX 기반 울산형 헬스케어를 엽니다']];
  return `
  <section class="hero">
-  ${slides.map((s,i)=>`<div class="slide s${i+1} ${i?'':'act'}"><img class="hbg" src="${HERO_BG[i]}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">${ART('city')}<span class="ring" style="width:700px;height:700px;right:-120px;top:-160px"></span><span class="ring" style="width:420px;height:420px;right:120px;top:260px"></span></div>`).join('')}
+  ${slides.map((s,i)=>`<div class="slide s${i+1} ${i?'':'act'}"><img class="hbg" src="${HERO_BG[i]}" alt="${s[1]} — ${s[0]}" referrerpolicy="no-referrer" onerror="this.remove()">${ART('city')}<span class="ring" style="width:700px;height:700px;right:-120px;top:-160px"></span><span class="ring" style="width:420px;height:420px;right:120px;top:260px"></span></div>`).join('')}
   <div class="hcopy"><p id="hp">${slides[0][0]}</p><h1 id="hh">${slides[0][1]}</h1>
    <div class="hbar" id="hbar">${slides.map((s,i)=>`<i class="${i?'':'act'}" onclick="goHero(${i})"></i>`).join('')}<button onclick="toggleHero(this)" aria-label="정지">❚❚</button></div></div>
   <div class="qtab"><div class="tabs">${Object.keys(QUICK).map((k,i)=>`<button class="${i?'':'act'}" onclick="qtab(this,'${k}')">${k}</button>`).join('')}</div><div class="qicons" id="qicons"></div></div>
