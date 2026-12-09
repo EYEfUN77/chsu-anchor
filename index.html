@@ -1482,7 +1482,7 @@ function courseSec(o){const now=new Date(Date.now()+324e5).toISOString().slice(0
  ${o.pics?`<h5 class="yu-h">2026년 제1기 교육 현장</h5><div class="yu-gal">${o.pics.map(p=>`<figure onclick="yuZoom(this)"><img src="img/유아숲_${p[0]}.jpg" alt="유아숲지도사 양성과정 — ${esc(p[1])}" loading="lazy"><figcaption>${esc(p[1])}</figcaption></figure>`).join('')}</div>`:''}
  <h5 class="yu-h">모집 요강</h5>
  <table class="tbl yu-tb">${o.rows.map(r=>`<tr><th>${r[0]}</th><td class="l">${r[1]}</td></tr>`).join('')}</table>
- ${on?`<p class="yu-ft"><a class="yu-btn" href="${o.form}" target="_blank" rel="noopener">📝 2기 교육 신청하기</a></p>`:''}</section>`}
+ ${on?`<p class="yu-ft"><a class="yu-btn" href="${o.form}" target="_blank" rel="noopener">📝 교육 신청하기</a></p>`:''}</section>`}
 function centerSub(k){const c=CENTERS.find(x=>x.k===k)||CENTERS[0];const t=TASKS.find(x=>x.c===c.task);const yuNow=new Date(Date.now()+324e5).toISOString().slice(0,10),yuTop=!!(c.course&&yuNow>=c.course.open&&yuNow<=c.course.close);
  return `<div class="svis" style="--sv:url(img/${SVBG[0]})"><p class="bc">HOME <b>›</b> 협력 센터</p><h2>${c.n}</h2>
  <div class="snav"><select onchange="location.hash='#/center/'+this.value">${CENTERS.map(x=>`<option value="${x.k}" ${x===c?'selected':''}>${x.n}</option>`).join('')}</select>
