@@ -46,7 +46,7 @@ const LOCAL = `http://127.0.0.1:${server.address().port}/`;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { const q = r.request(); if (q.resourceType() === 'document') return r.abort(); if (q.method() === 'POST' && /"a":"hit"/.test(q.postData() || '')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); return r.continue(); });
+await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { const q = r.request(); if (q.resourceType() === 'document') return r.abort(); if (q.method() === 'POST' && /"a":"(hit|visit)"/.test(q.postData() || '')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); return r.continue(); });
 await page.goto(LOCAL, { waitUntil: 'load' });
 await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
 await page.waitForTimeout(1500);
