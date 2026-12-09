@@ -2292,6 +2292,10 @@ const PROGS=[
 ];
 /* 운영 프로그램 게시판(관리자 모드에서 등록·수정) — 기본 자료는 위 PROGS */
 BOARD.programs=PROGS.map(p=>({t:p[0],d:p[1],close:p[2]||'',term:p[3],n:p[4],im:[p[5]],kw:p[6],b:''}));
+/* 유아숲지도사 양성과정(수목진단센터) — 모집 내용은 CENTERS 수목진단센터 course와 같이 맞춤 */
+BOARD.programs.unshift({t:'2027년 유아숲지도사(2기) 양성과정 교육생 모집',d:'2026-12-08',close:'2027-03-15',term:'2027. 3. 20.(토) ~ 8. 28.(토)',n:'30명',place:'춘해보건대학교 (화·목 ZOOM 온라인 이론 · 토 대면 실습)',org:'수목진단센터',
+ im:['img/유아숲_01.jpg','img/유아숲_02.jpg','img/유아숲_06.jpg','img/유아숲_04.jpg'],kw:'#/center/tree',form:'https://docs.google.com/forms/d/e/1FAIpQLSei7sqT-q3wWjxU4VxopgkkrNiD1tl26efjUqclmCZBmQV3QQ/viewform',
+ b:'춘해보건대학교는 산림청 지정 유아숲지도사 양성기관(유아숲 제2025-1호)으로, 2027년 제2기 교육생을 모집합니다.\n\n· 이수시간: 총 220시간(공통 37 · 필수 1 · 전문 183시간, 교육실습 30시간 포함)\n· 교육비: 180만 원(교재비 포함) · 숲해설가·숲길등산지도사 자격자 160만 원\n· 장학금: 2026년 제1기 수료생 18명 전원 지급(1인 평균 약 23만 원, 최대 60만 원)\n· 선발 통보: 2027. 3. 17.(수) 개별 통보\n· 문의: 수목진단센터 052-270-0589'});
 const PROG_DEF='img/campus-panorama.jpg';
 /* 사진이 없는 프로그램은 제목·기간으로 만든 디자인 카드로 표시(관리자 모드에서 사진을 올리면 사진으로 바뀜) */
 function progArt(p,big){let h=0;for(const ch of p.t||'')h=(h*31+ch.codePointAt(0))>>>0;const th=['#1d4f9a,#0b2a5b','#0e7a45,#0a4f3a','#2563c9,#5aae3c','#7a3fb5,#1d4f9a','#c2620a,#8a2f12'][h%5];
@@ -2308,6 +2312,7 @@ function progPage(idx){const a=BOARD.programs;
   <div class="pgd"><div class="pgph">${p.im&&p.im.length?p.im.map(x=>`<img src="${esc(x)}" alt="${esc(p.t)}" loading="lazy">`).join(''):progArt(p,1)}</div>
   <div class="pgin"><span class="prbadge${o?'':' off'}">${o?'모집중':'모집마감'}</span><h3>${esc(p.t)}</h3>
    <table class="tbl"><tr><th>접수기간</th><td class="l">${pd(p.d)} ~ ${p.close?pd(p.close):'상시'}</td></tr><tr><th>운영기간</th><td class="l">${esc(p.term||'')}</td></tr><tr><th>모집 대상·인원</th><td class="l">${esc(p.n||'')}</td></tr>${p.place?`<tr><th>장소</th><td class="l">${esc(p.place)}</td></tr>`:''}${p.org?`<tr><th>주관</th><td class="l">${esc(p.org)}</td></tr>`:''}<tr><th>조회</th><td class="l">${vsp('programs',p)}</td></tr></table>
+   ${p.form&&o?`<p style="margin-top:18px"><a class="btn" href="${esc(p.form)}" target="_blank" rel="noopener">📝 교육 신청하기 ↗</a></p>`:''}
    ${rel?`<p style="margin-top:18px"><a class="btn" href="${esc(rel)}" ${rel.startsWith('http')?'target="_blank" rel="noopener"':''}>신청·자세한 공지 보기 ${rel.startsWith('http')?'↗':'›'}</a></p>`:''}</div></div>
   ${p.b?`<div class="pgb">${esc(p.b)}</div>`:''}
   <p style="text-align:center;margin-top:30px"><a class="btn ghost" href="#/programs">목록</a></p></section>`}
