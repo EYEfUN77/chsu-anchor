@@ -479,6 +479,7 @@ footer{background:#2b2b2b;color:#aaa;font-size:16px}
 .sysm{display:flex;gap:8px;margin-right:14px;flex-shrink:0}
 .sysm a{display:inline-flex;align-items:center;height:42px;padding:0 18px;border-radius:21px;font-size:16px;font-weight:700;white-space:nowrap;color:#fff;background:linear-gradient(135deg,#1f5fd1,#0b3a8f);box-shadow:0 4px 12px rgba(31,95,209,.28);transition:transform .2s,box-shadow .2s}
 .sysm a.s1{background:linear-gradient(135deg,#f0a20b,#d9730d);box-shadow:0 4px 12px rgba(217,115,13,.28)}
+.sysm a.s3,.tsys a.s3,.msys a.s3{background:linear-gradient(135deg,#5b3fd6,#1b1060);box-shadow:0 4px 12px rgba(91,63,214,.32)}
 .sysm a:hover{transform:translateY(-2px)}
 .sysm-m{display:none}
 #systoast{position:fixed;left:50%;bottom:40px;transform:translate(-50%,20px);background:#0b1f45;color:#fff;padding:14px 24px;border-radius:12px;font-size:16px;opacity:0;pointer-events:none;transition:.3s;z-index:9999}
@@ -1523,7 +1524,7 @@ $('#gnb').innerHTML=MENU.map(m=>m.c.length===1?`<li class="solo"><a href="#/${m.
 $('#gnb').addEventListener('click',e=>{const a=e.target.closest('.dep2 a');if(a){const li=a.closest('li');li.style.pointerEvents='none';setTimeout(()=>li.style.pointerEvents='',500)}});
 
 /* 우측 강조 메뉴 — url에 시스템 주소를 넣으면 바로 연결됩니다 */
-const SYS=[{t:'예산/성과관리 시스템',i:'📊',url:'https://script.google.com/macros/s/AKfycbx4UG4KuxUcxWIH1nsGY5j5BAILDhd85cfIcELO8rZR9Zgnenpb2tyM0wfnZp8UnQ6M/exec'},{t:'평가 시스템',i:'📝',url:'https://script.google.com/macros/s/AKfycbzcyHEVsBlKplMqJCz9nj7ZImDHPb14ZpEr41SwSR88_CEqAXnDx0rEgPGt4fCSNi9R/exec'},{t:'개인정보 마스킹',i:'🔒',url:'개인정보마스킹.html'}];
+const SYS=[{t:'예산/성과관리 시스템',i:'📊',url:'https://script.google.com/macros/s/AKfycbx4UG4KuxUcxWIH1nsGY5j5BAILDhd85cfIcELO8rZR9Zgnenpb2tyM0wfnZp8UnQ6M/exec'},{t:'평가 시스템',i:'📝',url:'https://script.google.com/macros/s/AKfycbzcyHEVsBlKplMqJCz9nj7ZImDHPb14ZpEr41SwSR88_CEqAXnDx0rEgPGt4fCSNi9R/exec'},{t:'개인정보 마스킹',i:'🔒',url:'개인정보마스킹.html'},{t:'앵커과제센터',i:'🛰️',url:'앵커과제센터/'}];
 function sysHTML(){return SYS.map((x,j)=>x.url?`<a class="s${j}" href="${x.url}" target="_blank" rel="noopener"><span class="si">${x.i}</span>${x.t}</a>`:`<a class="s${j}" href="javascript:void(0)" onclick="sysToast('${x.t}')"><span class="si">${x.i}</span>${x.t}</a>`).join('')}
 
 /* 홈페이지 공유 — 팝업: 링크 복사 · QR코드(이미지 복사·저장) · 휴대폰 공유 */
@@ -1549,7 +1550,7 @@ async function shQr(mode){try{const b=await shQrPng();
  if(mode==='copy'&&navigator.clipboard&&window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);shToast('QR코드 이미지를 복사했습니다. 카카오톡 대화창에 붙여넣기(Ctrl+V) 하세요.');return}
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='앵커사업단_홈페이지_QR코드.png';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);shToast(mode==='copy'?'이 브라우저는 이미지 복사를 지원하지 않아 파일로 저장했습니다.':'QR코드 이미지를 저장했습니다.')}catch(e){shToast('QR 이미지를 만들지 못했습니다. 화면의 QR코드를 캡처해 보내 주세요.')}}
 function sysToast(t){let d=document.getElementById('systoast');if(!d){d=document.createElement('div');d.id='systoast';document.body.appendChild(d)}d.textContent=t+'은(는) 연결 준비 중입니다.';d.classList.add('on');clearTimeout(d._t);d._t=setTimeout(()=>d.classList.remove('on'),2200)}
-$('#sysm').innerHTML=sysHTML().split('</a>').slice(0,2).join('</a>')+'</a>';$('#sysm2').innerHTML=sysHTML();{const h3=SYS.map((x,j)=>`<a class="s${j}" href="${x.url}" target="_blank" rel="noopener"><span>${x.i}</span> ${x.t}</a>`).join('');$('#sysm3').innerHTML=h3;$('#sysm4').innerHTML=h3;}
+{const sp=sysHTML().split('</a>');$('#sysm').innerHTML=[sp[0],sp[1],sp[3]].join('</a>')+'</a>';}$('#sysm2').innerHTML=sysHTML();{const h3=SYS.map((x,j)=>`<a class="s${j}" href="${x.url}" target="_blank" rel="noopener"><span>${x.i}</span> ${x.t}</a>`).join('');$('#sysm3').innerHTML=h3;$('#sysm4').innerHTML=h3;}
 $('#smap').innerHTML=MENU.map(m=>`<div><h3>${m.t}</h3>${m.c.map(c=>`<a href="#/${c[0]}" onclick="closeMap()">${c[1]}</a>`).join('')}</div>`).join('');
 function openMap(s){$('#sitemap').classList.add('open');if(s)setTimeout(()=>$('#q').focus(),50)}
 function closeMap(){$('#sitemap').classList.remove('open');$('#sres').innerHTML=''}
