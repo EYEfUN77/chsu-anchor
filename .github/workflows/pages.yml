@@ -1,6 +1,7 @@
 # 홈페이지 배포: push 할 때마다 검색엔진 최적화(SEO) 빌드 후 GitHub Pages로 배포
 # - seo/build.mjs 가 페이지별 주소·미리 렌더링 본문·메타태그·sitemap/robots/rss 생성
 # - 빌드가 실패해도 원본 그대로 배포되므로 홈페이지는 멈추지 않음
+# - 2026-12-17: 관제센터(control/)만 바뀐 경우 지난 SEO 결과(_site)를 캐시에서 꺼내 control/만 바꿔 바로 배포(약 4분 → 1분 안)
 name: 홈페이지 배포(SEO 빌드)
 on:
   push:
@@ -18,12 +19,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: 지난 SEO 결과 꺼내기(관제센터 밖이 그대로면)
+        id: seo
+        uses: actions/cache@v4
+        with:
+          path: _site
+          key: seo-${{ hashFiles('**', '!control/**', '!.git/**', '!_site/**') }}
+      - name: 관제센터만 바꿔 넣기
+        if: steps.seo.outputs.cache-hit == 'true'
+        run: rm -rf _site/control && cp -r control _site/control
       - uses: actions/setup-node@v4
+        if: steps.seo.outputs.cache-hit != 'true'
         with:
           node-version: 20
       - name: Playwright 설치
+        if: steps.seo.outputs.cache-hit != 'true'
         run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - name: SEO 빌드 (실패 시 원본 그대로 배포)
+        if: steps.seo.outputs.cache-hit != 'true'
         run: |
           node seo/build.mjs _site || {
             echo "::warning::SEO 빌드 실패 - 원본을 그대로 배포합니다"
