@@ -13,7 +13,7 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false   # 2026-12-17: 잦은 갱신이 진행 중 배포를 계속 취소해 반영이 멈추던 문제 — 진행 중인 것은 끝까지, 최신 하나만 대기
 jobs:
   build:
     runs-on: ubuntu-latest
