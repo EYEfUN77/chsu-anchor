@@ -113,6 +113,10 @@
   #drop.loaded .note,#drop.loaded b{display:none}
   #drop.loaded #status{font-size:12px;margin-top:4px;white-space:normal}
   #drop.loaded::before{content:'📂 다른 PDF 열기 (여기를 누르거나 끌어다 놓기)';font-size:13px;color:var(--navy);font-weight:600}
+  .maker{margin:18px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:#5b6575;line-height:1.6}
+  .maker a{color:var(--navy);font-weight:600;text-decoration:none}
+  .maker a:hover{text-decoration:underline}
+  .maker span{font-size:11.5px;color:#8a94a3}
   .summary{font-size:13px;background:#f6f8fb;border:1px solid var(--line);border-radius:8px;padding:8px 10px;line-height:1.6}
 </style>
 </head>
@@ -154,6 +158,7 @@
     <button class="ghost" id="btnReset" disabled>닫기 (메모리에서 지우기)</button>
   </div>
   <p class="note">저장 파일은 모든 쪽을 그림으로 다시 만든 것이라 가린 부분의 원본 글자·이미지·숨은 텍스트·메타데이터가 남지 않습니다. 대신 글자 검색·복사는 되지 않습니다.<br><b>자동 검출은 완벽하지 않으므로 저장 전 모든 쪽을 꼭 눈으로 확인하십시오.</b></p>
+  <p class="maker">만든이: 김형수 (<a href="mailto:khs@ch.ac.kr">khs@ch.ac.kr</a>)<br><span>춘해보건대학교 앵커사업단</span></p>
 </aside>
 <section>
   <div id="drop">
