@@ -655,7 +655,7 @@ function columnMask(pg, L, ws, wi, type){
 }
 function propagateSign(pg){
   // 같은 열에 「(서명)」 라벨이 반복되는데 문자인식이 일부 줄을 놓친 경우를 보완
-  if (pg.signAnchors.length<2) return;
+  if (pg.signAnchors.length<2 || pg.mode!=='OCR') return;   // 글자 PDF는 글자가 정확하므로 보완 불필요
   const ax0=Math.min(...pg.signAnchors.map(a=>a.x0)), ax1=Math.max(...pg.signAnchors.map(a=>a.x1));
   if (ax1-ax0 > pg.W*0.15) return;   // 라벨들이 한 열로 정렬된 경우에만
   const refH=pg.signAnchors.map(a=>a.h).sort((a,b)=>a-b)[Math.floor(pg.signAnchors.length/2)];
@@ -736,7 +736,9 @@ function detectCore(pg){
         }
       });
       // 「팀 대표 : 홍길동 (서명)」처럼 서명 표시가 서명에 가려 안 읽히는 경우
-      const mm = /(대표|교수|신청인|작성자|확인자|제출자|담당자|운영자|책임자|본인|보호자|위원)\s?[:：;]\s?([가-힣]{2,4})|(팀\s?대표|담당\s?교수|신청인|작성자|확인자|제출자)\s?([가-힣]{2,4})(?=\s|$|[\d(])/.exec(S);
+      let mm = /(대표|교수|신청인|작성자|확인자|제출자|담당자|운영자|책임자|본인|보호자|위원|영수인)\s?[:：;]\s?([가-힣]{2,4})/.exec(S);
+      // 쌍점 없는 형태(「팀 대표 홍길동」)는 줄이 짧고 이름 뒤에 다른 글자가 없을 때만(표의 「신청인 | 휴대전화」 같은 오검출 방지)
+      if (!mm){ const m2=/^(팀\s?대표|담당\s?교수|신청인|작성자|확인자|제출자|영수인)\s?([가-힣]{2,4})(?=\s*($|[\d(]))/.exec(S.trim()); if (m2 && L.chars.length<=14){ const off=S.indexOf(S.trim()); mm={index:off+m2.index, 0:m2[0]}; } }
       if (mm && L.chars.length<=24 && !inTable(pg, L.chars)){
         const nameEnd = map.slice(0, mm.index+mm[0].length).filter(Boolean); const last=nameEnd[nameEnd.length-1];
         const x0=last.x1+hh*0.4, x1=Math.min(pg.W*0.97, x0+pg.W*0.25), ys=[...L.chars.map(c=>c.y1)].sort((a,b)=>a-b), bot=ys[Math.floor(ys.length/2)];
