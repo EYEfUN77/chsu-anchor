@@ -584,13 +584,13 @@ function detectNamesInLine(pg, L, map, S, nameCols){
     if (validName(t.s) && ((prev && (endsTitle(prev.s) || LABEL_BEFORE.test(prev.s))) || (next && startsTitle(next.s)) || hasSign)) cand.push([0, t.s.length]);
     // ② 이름+직함 붙어 씀 (김기홍위원장)
     for (const ti of TITLES){ if (t.s.endsWith(ti) && t.s.length>ti.length){ const nm=t.s.slice(0, t.s.length-ti.length); const st=nm.length-3>=0?nm.length-3:0; const n3=nm.slice(st);
-        if (validName(n3)) { cand.push([st, st+n3.length]); break; } } }
+        const pre=nm.slice(0,st); if (validName(n3) && (!pre || endsTitle(pre) || LABEL_BEFORE.test(pre))) { cand.push([st, st+n3.length]); break; } } }
     // ③ 직함+이름 붙어 씀 (앵커사업단장김기홍)
     for (const ti of TITLES){ const k=t.s.lastIndexOf(ti); if (k>=0 && k+ti.length<t.s.length){ const nm=t.s.slice(k+ti.length); if (validName(nm)) { cand.push([k+ti.length, t.s.length]); break; } } }
     // ④ 「성명」 머리글 아래 같은 열에 있는 이름
     if (!cand.length && nameCols && nameCols.length && validName(t.s, true)){
       const cs=t.chars.filter(Boolean), cx=(Math.min(...cs.map(c=>c.x0))+Math.max(...cs.map(c=>c.x1)))/2, cy=cs[0].y0;
-      if (nameCols.some(k=> cy>k.y && Math.abs(cx-k.cx) < k.h*2.5)) cand.push([0, t.s.length]);
+      if (nameCols.some(k=> cy>k.y && Math.abs(cx-k.cx) < k.h*2.5) && (!(pg.tables||[]).length || inTable(pg, cs))) cand.push([0, t.s.length]);
     }
     for (const [a,b] of cand){ const chs=t.chars.slice(a,b).filter(Boolean); if (chs.length>=2) addBox(pg, midBoxFromChars(chs), '이름'); }
   });
