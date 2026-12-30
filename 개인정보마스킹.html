@@ -113,6 +113,7 @@
   #drop.loaded .note,#drop.loaded b{display:none}
   #drop.loaded #status{font-size:12px;margin-top:4px;white-space:normal}
   #drop.loaded::before{content:'📂 다른 PDF 열기 (여기를 누르거나 끌어다 놓기)';font-size:13px;color:var(--navy);font-weight:600}
+  .opt.part{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
   .maker{margin:18px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:#5b6575;line-height:1.6}
   .maker a{color:var(--navy);font-weight:600;text-decoration:none}
   .maker a:hover{text-decoration:underline}
@@ -140,6 +141,7 @@
   <label class="opt"><input type="checkbox" id="o_namemid"> 이름 가운데 글자만 (홍길동 → 홍O동)</label>
   <input type="checkbox" id="o_name" hidden>
   <label class="opt"><input type="checkbox" id="o_tel"> 일반전화번호 (기관 대표번호 포함)</label>
+  <label class="opt part"><input type="checkbox" id="o_partial" checked> <span><b>일부만 가리기</b> (권장)<br><span class="note">번호는 앞뒤 2자리 · 이메일은 아이디 앞 2글자와 도메인 · 주소는 구·군·읍·면까지 · 생년월일은 연도만 보이고 나머지를 가림. 끄면 값 전체를 가림.</span></span></label>
   <h2>② 추가로 가릴 단어</h2>
   <textarea id="words" placeholder="쉼표로 구분 (예: 홍길동, 김철수)&#10;띄어쓰기가 달라도 찾습니다."></textarea>
   <h2>③ 인식 방식</h2>
@@ -453,6 +455,7 @@ async function readCellText(pg, canvas, cell, wantOCR){
   if (rect.width<30 || rect.height<14 || rect.width>canvas.width*0.6 || rect.height>canvas.height*0.12) return fromPage;
   const w = await getOCR(true);
   const r = await w.recognize(canvas, {rectangle:rect}, {text:true});
+  cell._ocr = r.data.text||'';
   return (r.data.text||'') + ' ' + fromPage;
 }
 // 쪽 처리 시 1회: 표 구조 + 머리글/항목명 칸 글자 읽기
@@ -487,7 +490,7 @@ function detectTables(pg){
           const t=c.text.replace(/\n/g,' ');
           const box={x:c.x0+inset, y:c.top+inset, w:c.x1-c.x0-2*inset, h:c.bottom-c.top-2*inset};
           for (const [id, key, type] of [['o_rrn','rrn','주민번호'],['o_mobile','mobile','휴대전화'],['o_tel','tel','전화번호'],['o_email','email','이메일'],['o_stuid','stuid','학번'],['o_acct','acct','계좌번호']]){
-            if (!on(id)) continue; if (rxHit(key, t)){ if (!pg.boxes.some(b=>b.on && b.x<=box.x+4 && b.y<=box.y+4 && b.x+b.w>=box.x+box.w-4 && b.y+b.h>=box.y+box.h-4)) addBox(pg, {...box}, type); break; }
+            if (!on(id)) continue; if (rxHit(key, t)){ if (!pg.boxes.some(b=>b.on && b.x<=box.x+4 && b.y<=box.y+4 && b.x+b.w>=box.x+box.w-4 && b.y+b.h>=box.y+box.h-4)) addPartial(pg, cellChars(pg, c), type, 4, {...box}); break; }
           }
         }
         const midMode = c.label && c.label.id==='o_name' && !on('o_name') && on('o_namemid');
@@ -501,12 +504,12 @@ function detectTables(pg){
           // 같은 열의 아래 칸 중 다른 항목명이 나오기 전까지
           for (const o of colCells){ if (o.label) break;
             if (midMode){ if (o.ink && nameCellOK(pg, o)){ const b=midBoxFromInk(o.ink, cellHangulCount(o)); if (b) addBox(pg, b, '이름'); } continue; }
-            const x0=c.x0, x1=c.x1; addBox(pg, {x:x0+inset, y:o.top+inset, w:x1-x0-2*inset, h:o.bottom-o.top-2*inset}, c.label.type); }
+            const x0=c.x0, x1=c.x1; addPartial(pg, PART_KIND[c.label.type] ? cellChars(pg, o) : null, c.label.type, 4, {x:x0+inset, y:o.top+inset, w:x1-x0-2*inset, h:o.bottom-o.top-2*inset}); }
         } else if (rightCell && !rightCell.label){
           // 다음 항목명 칸 전까지의 오른쪽 칸 전체
           if (midMode){ if (rightCell.ink && nameCellOK(pg, rightCell) && !/참석|여부|비고|구분|소속/.test(rightCell.text||'')){ const b=midBoxFromInk(rightCell.ink, cellHangulCount(rightCell)); if (b) addBox(pg, b, '이름'); } return; }
           let x1=rightCell.x1; for (let q=ci+2;q<bd.cells.length && !bd.cells[q].label;q++) x1=bd.cells[q].x1;
-          addBox(pg, {x:rightCell.x0+inset, y:rightCell.top+inset, w:x1-rightCell.x0-2*inset, h:rightCell.bottom-rightCell.top-2*inset}, c.label.type);
+          addPartial(pg, PART_KIND[c.label.type] ? cellChars(pg, rightCell) : null, c.label.type, 4, {x:rightCell.x0+inset, y:rightCell.top+inset, w:x1-rightCell.x0-2*inset, h:rightCell.bottom-rightCell.top-2*inset});
         }
       });
     });
@@ -591,6 +594,88 @@ function detectNamesInLine(pg, L, map, S, nameCols){
     }
     for (const [a,b] of cand){ const chs=t.chars.slice(a,b).filter(Boolean); if (chs.length>=2) addBox(pg, midBoxFromChars(chs), '이름'); }
   });
+}
+// ---------- 부분 가림 (번호 앞뒤 2자리·주소 구/읍/면까지 노출) ----------
+const PART_KIND = {'주민번호':'num','휴대전화':'num','연락처':'num','전화번호':'num','계좌번호':'num','학번':'num','이메일':'email','주소':'addr','생년월일':'birth'};
+const partialOn = () => { const e=document.getElementById('o_partial'); return !e || e.checked; };
+// 문자열에서 가릴 구간 [시작, 끝) 목록. null이면 전체를 가림
+function partialRanges(str, kind){
+  const digits=[]; [...str].forEach((c,i)=>{ if (/\d/.test(c)) digits.push(i); });
+  if (kind==='num'){                       // 앞 2자리·뒤 2자리만 보임: 010-1234-5678 → 01********78
+    if (digits.length<6) return null;
+    return [[digits[2], digits[digits.length-3]+1]];
+  }
+  if (kind==='email'){                     // 아이디 앞 2글자와 도메인만 보임: yerin@… → ye***@…
+    const at=str.indexOf('@'); if (at<0) return null;
+    let s0=0; while (s0<at && /\s/.test(str[s0])) s0++;
+    return at-s0<=2 ? [[s0, at]] : [[s0+2, at]];
+  }
+  if (kind==='birth'){                     // 연도만 보임: 2005. 03. 21. → 2005. **. **
+    if (digits.length<6) return null;
+    const y = digits.length>=8 ? 4 : 2;
+    return [[digits[y], digits[digits.length-1]+1]];
+  }
+  if (kind==='addr'){                      // 시·도 + 구·군·읍·면까지 보임, 우편번호·도로명·번지·동·호는 가림
+    const out=[];
+    const pm=/^\s*\(?\d{5}\)?/.exec(str); let start=0;
+    if (pm){ out.push([pm[0].search(/\S/), pm[0].length]); start=pm[0].length; }
+    const rest=str.slice(start);
+    const SIDO='(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)(?![가-힣]*(?:구|군|읍|면|로|길|동)(?:\\s|$))';
+    const re=new RegExp('^\\s*((?:(?:[가-힣]{1,6}?(?:특별자치시|특별자치도|특별시|광역시|시|도)|'+SIDO+')[\\s,]*){0,2})((?:[가-힣]{1,5}?(?:구|군)(?![가-힣])[\\s,]*)?)((?:[가-힣]{1,5}?(?:읍|면)(?![가-힣])[\\s,]*)?)');
+    const re2=new RegExp('^\\s*((?:(?:[가-힣]{1,6}?(?:특별자치시|특별자치도|특별시|광역시|시|도)|'+SIDO+')[\\s,]*){0,2})((?:[가-힣]{1,5}?(?:구|군)[\\s,]*)?)((?:[가-힣]{1,5}?(?:읍|면)[\\s,]*)?)');
+    let m=re.exec(rest);
+    if (!m || !(m[2]||m[3])) { const m2=re2.exec(rest); if (m2 && (m2[2]||m2[3])) m=m2; }
+    if (!m || !m[0].trim()) return out.length ? out.concat([[start, str.length]]) : null;
+    const e=start+m[0].length;
+    if (e<str.length) out.push([e, str.length]);
+    return out;
+  }
+  return null;
+}
+// 글자 상자 목록 → (공백 포함 문자열, 글자 대응표). 줄이 바뀌면 공백으로 이음
+function charsToStr(chs){
+  const h=medH(chs), out=[], map=[];
+  chs.forEach((c,i)=>{ const p=chs[i-1];
+    if (p && (c.sp || Math.abs((c.y0+c.y1)/2-(p.y0+p.y1)/2) > h*0.6 || c.x0-p.x1 > h*0.45)){ out.push(' '); map.push(null); }
+    out.push(c.c); map.push(c); });
+  return {S:out.join(''), map};
+}
+// 가릴 글자들 → 줄별 상자
+function boxesForChars(sel, all, pad){
+  const h=medH(all), groups=[];
+  sel.forEach(c=>{ const cy=(c.y0+c.y1)/2; let g=groups.find(g=>Math.abs(g.cy-cy)<h*0.6); if (!g){ g={cy, cs:[]}; groups.push(g);} g.cs.push(c); });
+  return groups.map(g=>{ const line=all.filter(c=>Math.abs((c.y0+c.y1)/2-g.cy)<h*0.6);
+    const x0=Math.min(...g.cs.map(c=>c.x0)), x1=Math.max(...g.cs.map(c=>c.x1)), y0=Math.min(...line.map(c=>c.y0)), y1=Math.max(...line.map(c=>c.y1));
+    return {x:x0-pad*0.5, y:y0-pad, w:x1-x0+pad, h:y1-y0+pad*2}; });
+}
+// 종류에 맞게 일부만 가리는 상자들(규칙이 안 맞으면 전체)
+function partialBoxes(chs, type, pad){
+  const kind=PART_KIND[type];
+  if (!kind || !partialOn() || !chs || !chs.length) return null;
+  // 주소는 글자 사이 간격이 들쭉날쭉해 공백 없이 이어 붙여 판단
+  const {S, map} = kind==='addr' ? {S:chs.map(c=>c.c).join(''), map:chs.slice()} : charsToStr(chs);
+  const rs=partialRanges(S, kind); if (!rs) return null;
+  const out=[];
+  for (const [a,b] of rs){ const sel=map.slice(a,b).filter(Boolean); if (sel.length) out.push(...boxesForChars(sel, chs, pad)); }
+  return out.length ? out : null;
+}
+function addPartial(pg, chs, type, pad, fallback){
+  const bs=partialBoxes(chs, type, pad);
+  if (bs) bs.forEach(b=>addBox(pg, b, type)); else if (fallback) addBox(pg, fallback, type);
+}
+// 칸 안 글자 위치: 글자 PDF는 실제 글자, 스캔 쪽은 칸 문자인식 결과를 글씨 영역에 비례 배치
+const CW = c => /[가-힣]/.test(c) ? 1 : /\s/.test(c) ? 0.38 : /[.,:;·\-()]/.test(c) ? 0.38 : /[@MW]/.test(c) ? 0.85 : 0.58;
+function cellChars(pg, cell){
+  const inside = pg.lines.flatMap(l=>l.chars).filter(c=>{ const cx=(c.x0+c.x1)/2, cy=(c.y0+c.y1)/2; return cx>cell.x0&&cx<cell.x1&&cy>cell.top&&cy<cell.bottom; })
+    .sort((a,b)=> Math.abs(a.y0-b.y0) > medH([a,b])*0.6 ? a.y0-b.y0 : a.x0-b.x0);
+  if (pg.mode!=='OCR' || inside.filter(c=>/[0-9가-힣@]/.test(c.c)).length>=6) return inside.length ? inside : null;
+  const t=(cell._ocr||'').split('\n').map(s=>s.trim()).filter(Boolean);
+  if (!cell.ink || t.length!==1) return null;              // 여러 줄이면 위치 추정이 부정확 → 칸 전체
+  const ink=cell.ink, s=t[0], tot=[...s].reduce((a,c)=>a+CW(c),0); if (!tot) return null;
+  if ((ink.y1-ink.y0) > (pg.lineH||40)*1.9) return null;
+  let x=ink.x0; const k=(ink.x1-ink.x0)/tot;
+  return [...s].map(c=>{ const w=CW(c)*k, o={c, x0:x, x1:x+w, y0:ink.y0, y1:ink.y1, sp:false}; x+=w; return /\s/.test(c)?null:o; }).filter(Boolean)
+;
 }
 // ---------- 검출 ----------
 const RX = {
@@ -687,6 +772,7 @@ function ovFrac(a,b){ const ix=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x
 function detectCore(pg){
   pg.boxes = pg.boxes.filter(b=>!b.auto); pg.signAnchors=[];
   const on = id => $(id).checked;
+  { const hs=pg.lines.map(l=>medH(l.chars)).filter(Boolean).sort((a,b)=>a-b); pg.lineH = hs[Math.floor(hs.length/2)]||40; }
   detectTables(pg);
   // 「성명」 머리글 위치(명단 열)
   const nameCols=[];
@@ -696,7 +782,7 @@ function detectCore(pg){
     if (!L.chars.length) continue;
     const S0 = lineStr(L), {S, map} = spacedStr(L), hh = medH(L.chars), pad = hh*0.2;
     const hit = (rx, type, filter) => { rx.lastIndex=0; let m; while((m=rx.exec(S))){ if (filter && !filter(m[0])) continue;
-      const chs=map.slice(m.index, m.index+m[0].length).filter(Boolean); if (chs.length) addBox(pg, bboxOf(chs, pad), type); } };
+      const chs=map.slice(m.index, m.index+m[0].length).filter(Boolean); if (chs.length) addPartial(pg, chs, type, pad, bboxOf(chs, pad)); } };
     if (on('o_rrn'))    hit(RX.rrn, '주민번호');
     if (on('o_mobile')) hit(RX.mobile, '휴대전화');
     if (on('o_tel'))    hit(RX.tel, '전화번호');
@@ -721,7 +807,7 @@ function detectCore(pg){
         // 다음 항목명(전화번호·E-mail 등)이 나오면 멈춤
         const stop = val.findIndex((c,i)=> i>0 && /^(휴대|전화|연락|E-?mail|이메일|학과|학번|성명|소속)/i.test(val.slice(i).map(x=>x.c).join('')));
         const v = stop>0 ? val.slice(0,stop) : val;
-        if (v.length) addBox(pg, bboxOf(v, pad), type);
+        if (v.length) addPartial(pg, v, type, pad, bboxOf(v, pad));
       });
     }
     // 서명·날인
