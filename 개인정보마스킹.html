@@ -596,7 +596,9 @@ function detectTables(pg){
         if (!c.label || (!on(c.label.id) && !midMode && !(dual && on('o_birth')))) return;
         const below = T.bands.slice(bi+1);
         const colCells = below.map(b=>b.cells.find(o=> Math.min(o.x1,c.x1)-Math.max(o.x0,c.x0) > 0.6*Math.min(o.x1-o.x0, c.x1-c.x0))).filter(Boolean);
-        const rightCell = bd.cells[ci+1];
+        // 오른쪽 칸: 같은 띠에 없으면(줄 합치기 표) 높이가 겹치고 바로 붙어 있는 칸들
+        const rightCands = T.bands.flatMap(b=>b.cells).filter(o=>Math.abs(o.x0-c.x1)<10 && Math.min(o.bottom,c.bottom)-Math.max(o.top,c.top) > 0.5*Math.min(o.bottom-o.top, c.bottom-c.top)).filter((o,i,a)=>a.indexOf(o)===i).sort((a,b)=>a.top-b.top);
+        const rightCell = bd.cells[ci+1] || rightCands[0];
         const headerish = x => !x || x.label || /연번|순번|번호|No|구분|소속|학년|학과|비고|담당|업무|직위|직급|역할|성별|연령|참석|시간|날짜|일자/i.test(cleanT(x.text||''));
         // 머리글 행: 칸 대부분이 항목명이고 아래에 행이 있음 → 아래 행이 하나뿐이어도 열로 처리
         const headerRow = colCells.length>=1 && bd.cells.length>=3 && bd.cells.filter(x=>x.label || headerish(x)).length >= Math.max(3, Math.ceil(bd.cells.length*0.6));
@@ -610,11 +612,15 @@ function detectTables(pg){
               if (DATE.test(ot)){ if (on('o_birth')) addPartial(pg, cellChars(pg, o), '생년월일', 4, {x:c.x0+inset, y:o.top+inset, w:c.x1-c.x0-2*inset, h:o.bottom-o.top-2*inset}); continue; }
               if (dual && !midMode) continue;
             }
-            if (midMode){ if (o.ink && nameCellOK(pg, o)){ const b=midBoxFromInk(o.ink, cellHangulCount(o)); if (b) addBox(pg, b, '이름'); } continue; }
+            if (midMode){ const nb=nameBoxInCell(pg, o); if (nb) addBox(pg, nb, '이름'); else if (pg.mode==='OCR' && o.ink && nameCellOK(pg, o)){ const b=midBoxFromInk(o.ink, cellHangulCount(o)); if (b) addBox(pg, b, '이름'); } continue; }
             const x0=c.x0, x1=c.x1; addPartial(pg, PART_KIND[c.label.type] ? cellChars(pg, o) : null, c.label.type, 4, {x:x0+inset, y:o.top+inset, w:x1-x0-2*inset, h:o.bottom-o.top-2*inset}); }
         } else if (rightCell && !rightCell.label && !/^(비고|구분|연번|순번|번호|비\s?고)$/.test(cleanT(rightCell.text||''))){
           // 다음 항목명 칸 전까지의 오른쪽 칸 전체
-          if (midMode){ if (rightCell.ink && nameCellOK(pg, rightCell) && !/참석|여부|비고|구분|소속/.test(rightCell.text||'')){ const b=midBoxFromInk(rightCell.ink, cellHangulCount(rightCell)); if (b) addBox(pg, b, '이름'); } return; }
+          if (midMode){
+            // 「성명」 칸이 두 줄(한글·한자)을 차지하면 오른쪽의 위아래 칸을 모두 확인
+            const rc = rightCands.length ? rightCands : [rightCell];
+            for (const r of rc){ if (/참석|여부|비고|구분|소속/.test(r.text||'')) continue; const nb=nameBoxInCell(pg, r); if (nb) addBox(pg, nb, '이름'); else if (pg.mode==='OCR' && r.ink && nameCellOK(pg, r)){ const b=midBoxFromInk(r.ink, cellHangulCount(r)); if (b) addBox(pg, b, '이름'); } }
+            return; }
           let x1=rightCell.x1; for (let q=ci+2;q<bd.cells.length && !bd.cells[q].label;q++) x1=bd.cells[q].x1;
           addPartial(pg, PART_KIND[c.label.type] ? cellChars(pg, rightCell) : null, c.label.type, 4, {x:rightCell.x0+inset, y:rightCell.top+inset, w:x1-rightCell.x0-2*inset, h:rightCell.bottom-rightCell.top-2*inset});
         }
@@ -628,14 +634,17 @@ const SURNAME2 = ['남궁','황보','제갈','선우','독고','사공','서문'
 const SURNAME1 = new Set('김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명반왕금옥육맹모탁어편봉'.split(''));
 const TITLES = ['부위원장','위원장','위원','교수','부교수','조교수','연구원','책임연구원','선임연구원','연구교수','부단장','사업단장','단장','부처장','처장','본부장','센터장','원장','총장','부총장','팀장','과장','계장','실장','주무관','학생','대표','조교','강사','선생님','선생','님','씨','담당자','책임자','신청인','작성자','확인자','제출자','운영자','간사','팀원','학과장','학장','이사','사무국장','국장','협조자','기안자'];
 const LABEL_BEFORE = /(성명|이름|성함|대표|교수|담당자|책임자|신청인|작성자|확인자|제출자|운영자|연구원|위원|강사|학생)$/;
-const NAME_STOP = new Set(['문서의','서명은','서명부','마스킹','강사료','연구원오','위원장','부위원','양식','상기','이하여','김해시','이용자','전체적','정기적','장기적','주기적','이경우','이때','이를','이에','이와','이는','이번주','정도로','조사를','안전한','이상','이하','이번','이후','정도','조사','장소','안건','진행','주요','구분','강의','유지','전문','한국','신청','안전','오후','임시','하위','지역','기타','사업','운영','관련','교육','김해','서울','부산','울산','대구','광주','대전','인천','경기','이용','전체','전공','최종','최대','최소','고용','고등','남구','동구','북구','중구','서구','우수','주관','주최','이수','도시','도서','소속','소계','합계','장학','장학금','성명','이름','위원','강사','교수','대표','학생','정원','정보','정책','조정','조직','연구','연구원','현장','현황','변경','변경안','하계','동계','기간','시간','시작','종료','방법','방식','목적','목표','성과','성과지표','예산','결과','계획','보고','공문','공고','공동','공유','공지','기관','기업','기준','기록','지원','지침','진단','주제','주차','차시','회의','회의록','회의비','위원회','연락처','학년','학과','학번','서명','확인','신규','설명','설계','선정','선발','석사','박사','한방','한글','한도','한편','한계','오전','오늘','오류','안내','안정','안양','양식','양산','남자','여자','여성','남성','민간','민원','진주','국가','국내','국외','국제','명단','명칭','마감','마련','방문','방안','방침','배정','배치','배포','백만','허가','허용','심사','심의','노동','노인','하나','하루','하단','상단','홍보','고객','고려','문의','문서','문제','문화','손실','손해','송부','송금','류형','유형','유효','전국','전년','전달','전반','전원','전자','전화','전후','차년','차량','차액','차이','주간','주말','주소','주의','구성','구입','구축','우선','우편','우리','민원','나이','지급','지도','지역','지정','지출','지표','채용','채점','천원','방향','공간','공개','공급','공무','현금','현재','함께','변동','변화','염려','여부','여건','추가','추진','추천','도입','도움','소개','소요','석차','선택','선행','설문','마을','길이','연간','연계','연구비','연도','연장','위치','위험','표준','표시','명확','기본','기획','반영','반기','라인','왕복','금액','금년','금일','옥외','육성','인원','인력','인건비','인사','인증','맹목','제공','제출','제한','모집','모두','모델','탁월','국비','어린이','은행','편성','편집','용도','용역','예정','예비','예산서','경우','경영','경력','봉사','사례','사용','사전','사항','부서','부담','부문','가능','가정','복지','태도','목록','형태','피드백','두번','감사','음식','빈도','동의','동안','온라인','호실','범위','좌석','시설','시행','시험']);
+const NAME_STOP = new Set(['조사자','조사관','확인자','신청자','추천자','수상자','대상자','참가자','참석자','관리자','사용자','지원자','합격자','응시자','수혜자','결재자','전문인','신설','주요','주요근','장기','조교','이상자','심사자','평가자','감독자','문의처','연락자','소속','공적','선정자','전문가','강사진','진행자','발표자','토론자','사회자','좌장','문서의','서명은','서명부','마스킹','강사료','연구원오','위원장','부위원','양식','상기','이하여','김해시','이용자','전체적','정기적','장기적','주기적','이경우','이때','이를','이에','이와','이는','이번주','정도로','조사를','안전한','이상','이하','이번','이후','정도','조사','장소','안건','진행','주요','구분','강의','유지','전문','한국','신청','안전','오후','임시','하위','지역','기타','사업','운영','관련','교육','김해','서울','부산','울산','대구','광주','대전','인천','경기','이용','전체','전공','최종','최대','최소','고용','고등','남구','동구','북구','중구','서구','우수','주관','주최','이수','도시','도서','소속','소계','합계','장학','장학금','성명','이름','위원','강사','교수','대표','학생','정원','정보','정책','조정','조직','연구','연구원','현장','현황','변경','변경안','하계','동계','기간','시간','시작','종료','방법','방식','목적','목표','성과','성과지표','예산','결과','계획','보고','공문','공고','공동','공유','공지','기관','기업','기준','기록','지원','지침','진단','주제','주차','차시','회의','회의록','회의비','위원회','연락처','학년','학과','학번','서명','확인','신규','설명','설계','선정','선발','석사','박사','한방','한글','한도','한편','한계','오전','오늘','오류','안내','안정','안양','양식','양산','남자','여자','여성','남성','민간','민원','진주','국가','국내','국외','국제','명단','명칭','마감','마련','방문','방안','방침','배정','배치','배포','백만','허가','허용','심사','심의','노동','노인','하나','하루','하단','상단','홍보','고객','고려','문의','문서','문제','문화','손실','손해','송부','송금','류형','유형','유효','전국','전년','전달','전반','전원','전자','전화','전후','차년','차량','차액','차이','주간','주말','주소','주의','구성','구입','구축','우선','우편','우리','민원','나이','지급','지도','지역','지정','지출','지표','채용','채점','천원','방향','공간','공개','공급','공무','현금','현재','함께','변동','변화','염려','여부','여건','추가','추진','추천','도입','도움','소개','소요','석차','선택','선행','설문','마을','길이','연간','연계','연구비','연도','연장','위치','위험','표준','표시','명확','기본','기획','반영','반기','라인','왕복','금액','금년','금일','옥외','육성','인원','인력','인건비','인사','인증','맹목','제공','제출','제한','모집','모두','모델','탁월','국비','어린이','은행','편성','편집','용도','용역','예정','예비','예산서','경우','경영','경력','봉사','사례','사용','사전','사항','부서','부담','부문','가능','가정','복지','태도','목록','형태','피드백','두번','감사','음식','빈도','동의','동안','온라인','호실','범위','좌석','시설','시행','시험']);
 function validName(n, allow){
   if (!/^[가-힣]+$/.test(n)) return false;
   const two = SURNAME2.some(s=>n.startsWith(s));
   if (!two && !SURNAME1.has(n[0])) return false;
   if (NAME_STOP.has(n)) return false;
-  const L=n.length; return allow ? (L>=2 && L<=4) : (L===3 || (two && L===4));
+  const L=n.length; return allow ? ((L>=2 && L<=3) || (two && L===4)) : (L===3 || (two && L===4));
 }
+// 점이 들어 있는 표 칸과 그 칸의 한글 글자들
+function cellAt(pg, x, y){ for (const T of pg.tables||[]) for (const b of T.bands) if (y>b.top && y<b.bottom) for (const c of b.cells) if (x>c.x0 && x<c.x1) return c; return null; }
+function cellHangul(pg, c){ return pg.lines.flatMap(l=>l.chars).filter(ch=>{ const cx=(ch.x0+ch.x1)/2, cy=(ch.y0+ch.y1)/2; return cx>c.x0&&cx<c.x1&&cy>c.top&&cy<c.bottom; }).map(ch=>ch.c).join('').replace(/\([^)]*\)/g,'').replace(/[^가-힣]/g,''); }
 // 글자 상자 목록(이름)에서 가운데 글자 영역
 function midBoxFromChars(chs){
   const n=chs.length; const mid = n<=2 ? chs.slice(1) : chs.slice(1, n-1);
@@ -650,8 +659,20 @@ function midBoxFromInk(ink, n){
   return {x:ink.x0+w*a-p, y:ink.y0-hh*0.12, w:w*(b-a)+2*p, h:hh*1.24};
 }
 // 글자 PDF에서는 칸 글자가 확실하므로 이름 형태가 아니면 제외
-function nameCellOK(pg, c){ if (pg.mode==='OCR') return true; const t=(c.text||'').replace(/[^가-힣]/g,''); return !t || validName(t, true); }
-function cellHangulCount(c){ const t=(c.text||'').split(/\s+/).map(s=>s.replace(/[^가-힣]/g,'')).filter(s=>s.length>=2&&s.length<=4); return t.length ? t[0].length : 0; }
+function nameCellOK(pg, c){ if (pg.mode==='OCR') return true; const t=(c.text||'').replace(/\([^)]*\)/g,'').replace(/[^가-힣]/g,''); return !t || validName(t, true); }
+// 글자 PDF: 칸 안의 이름(「(한글) 김형수」, 「(한자) 金亨洙」 포함) 가운데 글자 상자
+function nameBoxInCell(pg, cell){
+  if (pg.mode==='OCR') return null;
+  const chs=pg.lines.flatMap(l=>l.chars).filter(ch=>{ const cx=(ch.x0+ch.x1)/2, cy=(ch.y0+ch.y1)/2; return cx>cell.x0&&cx<cell.x1&&cy>cell.top&&cy<cell.bottom; }).sort((a,b)=>Math.abs(a.y0-b.y0)>medH([a,b])*0.6?a.y0-b.y0:a.x0-b.x0);
+  let depth=0; const keep=[];
+  for (const ch of chs){ if (/[(（]/.test(ch.c)){ depth++; continue; } if (/[)）]/.test(ch.c)){ depth=Math.max(0,depth-1); continue; } if (!depth) keep.push(ch); }
+  const run=[]; let best=null;
+  const flush=()=>{ const s=run.map(c=>c.c).join(''); if (!best && run.length>=2 && run.length<=4 && (validName(s, true) || /^[\u4e00-\u9fff]{2,4}$/.test(s))) best=run.slice(); run.length=0; };
+  for (const ch of keep){ if (/[가-힣\u4e00-\u9fff]/.test(ch.c) && (!run.length || Math.abs((ch.y0+ch.y1)/2-(run[run.length-1].y0+run[run.length-1].y1)/2) < medH([ch])*0.6)) run.push(ch); else flush(); }
+  flush();
+  return best ? midBoxFromChars(best) : null;
+}
+function cellHangulCount(c){ const t=(c.text||'').replace(/\([^)]*\)/g,' ').split(/\s+/).map(s=>s.replace(/[^가-힣]/g,'')).filter(s=>s.length>=2&&s.length<=4); return t.length ? t[0].length : 0; }
 // 쪽 처리 시: 칸마다 글씨 영역 계산(손글씨 이름 위치용)
 function computeInk(pg, canvas){
   if (!pg.tables || !pg.tables.length) return;
@@ -706,7 +727,9 @@ function detectNamesInLine(pg, L, map, S, nameCols){
     // ④ 「성명」 머리글 아래 같은 열에 있는 이름
     if (!cand.length && nameCols && nameCols.length && validName(t.s, true)){
       const cs=t.chars.filter(Boolean), cx=(Math.min(...cs.map(c=>c.x0))+Math.max(...cs.map(c=>c.x1)))/2, cy=cs[0].y0;
-      if (nameCols.some(k=> cy>k.y && Math.abs(cx-k.cx) < k.h*2.5) && (!(pg.tables||[]).length || inTable(pg, cs))) cand.push([0, t.s.length]);
+      const cell = cellAt(pg, cx, (cs[0].y0+cs[0].y1)/2);
+      const alone = cell ? cellHangul(pg, cell)===t.s : !(pg.tables||[]).length;
+      if (alone && nameCols.some(k=> cy>k.y && Math.abs(cx-k.cx) < k.h*2.5)) cand.push([0, t.s.length]);
     }
     for (const [a,b] of cand){ const chs=t.chars.slice(a,b).filter(Boolean); if (chs.length>=2) addBox(pg, midBoxFromChars(chs), '이름'); }
   });
