@@ -113,6 +113,9 @@
   #drop.loaded .note,#drop.loaded b{display:none}
   #drop.loaded #status{font-size:12px;margin-top:4px;white-space:normal}
   #drop.loaded::before{content:'📂 다른 PDF 열기 (여기를 누르거나 끌어다 놓기)';font-size:13px;color:var(--navy);font-weight:600}
+  .allbtns{display:flex;gap:6px;margin:2px 0 8px}
+  .allbtn{flex:1;padding:6px 0;font-size:13px;font-weight:600;border:1px solid #c9d6ea;background:#f3f7fd;color:#17437D;border-radius:8px;cursor:pointer}
+  .allbtn:hover{background:#e3edfb}
   .autohint{margin:6px 0 0;color:#1456F0}
   .opt.part{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
   .maker{margin:18px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:#5b6575;line-height:1.6}
@@ -131,6 +134,7 @@
 <main>
 <aside>
   <h2>① 자동 검출 항목</h2>
+  <div class="allbtns"><button type="button" class="allbtn" id="btnAllOn">전체 선택</button><button type="button" class="allbtn" id="btnAllOff">전체 해제</button></div>
   <label class="opt"><input type="checkbox" id="o_sign"> 서명·날인 (「(서명)」 옆, 명단의 서명 열, 「(인)」)</label>
   <label class="opt"><input type="checkbox" id="o_rrn"> 주민·외국인등록번호</label>
   <label class="opt"><input type="checkbox" id="o_mobile" checked> 휴대전화번호</label>
@@ -995,6 +999,10 @@ $('btnRedetect').addEventListener('click', async ()=>{
 });
 
 // 검출 항목을 바꾸면 바로 다시 검출 (문서를 다시 열 필요 없음)
+const DET_IDS=['o_sign','o_rrn','o_mobile','o_acct','o_email','o_stuid','o_addr','o_birth','o_namemid','o_tel'];
+function setAll(v){ DET_IDS.forEach(id=>{ const e=$(id); if (e) e.checked=v; }); if (doc && pages.length && !$('btnRedetect').disabled) $('btnRedetect').click(); }
+$('btnAllOn').addEventListener('click', ()=>setAll(true));
+$('btnAllOff').addEventListener('click', ()=>setAll(false));
 ['o_sign','o_rrn','o_mobile','o_acct','o_email','o_stuid','o_addr','o_birth','o_namemid','o_tel','o_partial'].forEach(id=>{ const e=$(id); if (e) e.addEventListener('change', ()=>{ if (doc && pages.length && !$('btnRedetect').disabled) $('btnRedetect').click(); }); });
 { let tm=null; $('words').addEventListener('input', ()=>{ clearTimeout(tm); tm=setTimeout(()=>{ if (doc && pages.length && !$('btnRedetect').disabled) $('btnRedetect').click(); }, 800); }); }
 
