@@ -1316,10 +1316,11 @@
  "결재에 첨부하는 PDF에서 서명, 연락처, 이메일, 학번, 주소, 이름 가운데 글자를 자동으로 찾아 가립니다. 가린 부분은 그림 자체를 지워서 저장하므로 누구도 되살릴 수 없습니다.": "Tự động tìm và che chữ ký, số liên lạc, email, mã sinh viên, địa chỉ và chữ giữa của tên trong PDF đính kèm phê duyệt. Phần bị che được xóa hẳn khỏi hình ảnh khi lưu nên không ai có thể khôi phục.",
  "PDF는 각자 PC의 브라우저 안에서만 처리되며 서버로 전송되지 않습니다. 자동 검출은 완벽하지 않으니 저장 전에 반드시 눈으로 확인해 주세요. 사진 속 얼굴은 직접 상자를 그려 가려야 합니다.": "PDF chỉ được xử lý trong trình duyệt trên máy tính của bạn và không gửi lên máy chủ. Tính năng tự động phát hiện chưa hoàn hảo, vì vậy hãy kiểm tra bằng mắt trước khi lưu. Khuôn mặt trong ảnh cần tự vẽ ô để che.",
  "등록일 2026-05 · 춘해보건대학교 앵커사업단": "Ngày đăng 2026-05 · Nhóm Dự án ANCHOR – ĐH Choonhae",
- "춘해 규정 문의": "Tra cứu quy định Choonhae",
+ "규정나침반": "La bàn quy định",
+ "춘해 규정 문의 · 교내 업무용": "Tra cứu quy định Choonhae · Dành cho nội bộ trường",
  "교내 업무용 · 접속 코드 필요": "Dành cho nội bộ trường · Cần mã truy cập",
- "하려는 일이 규정에 맞는지 물으면 근거 조문과 절차를 찾아 답합니다.": "Hỏi việc định làm có đúng quy định không, công cụ sẽ trả lời kèm điều khoản và thủ tục.",
+ "춘해 규정 문의. 하려는 일이 규정에 맞는지 물으면 근거 조문과 절차를 찾아 답합니다.": "Tra cứu quy định Choonhae. Hỏi việc định làm có đúng quy định không, công cụ sẽ trả lời kèm điều khoản và thủ tục.",
  "권한이 있는 사람만 사용": "Chỉ người được cấp quyền",
- "▶ 규정 문의 열기": "▶ Mở tra cứu quy định",
+ "▶ 규정나침반 열기": "▶ Mở La bàn quy định",
  "사용 권한과 접속 코드는 관리자에게 받아야 합니다.": "Cần nhận quyền sử dụng và mã truy cập từ quản trị viên."
 }
