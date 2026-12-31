@@ -1054,7 +1054,7 @@ const MENU=[
  {t:'알림·소식',c:[['press','언론보도'],['gallery','포토갤러리'],['newsletter','뉴스레터']]},
  {t:'홍보영상',c:[['video','홍보영상']]},
  {t:'커뮤니티',c:[['faq','FAQ'],['inquiry','문의하기'],['archive','자료실']]},
- {t:'업무 도구',c:[['tools','전체 보기'],['calendar','바탕화면 달력'],['dabom','다봄뷰어'],['masking','개인정보 마스킹'],['regulation','춘해 규정 문의']]}
+ {t:'업무 도구',c:[['tools','전체 보기'],['calendar','바탕화면 달력'],['dabom','다봄뷰어'],['masking','개인정보 마스킹'],['regulation','규정나침반']]}
 ];
 
 /* ===== 게시판 데이터 — 여기만 고치면 게시물이 추가됩니다 ===== */
@@ -1805,7 +1805,7 @@ const TOOLS=[
  {k:'calendar',n:'바탕화면 달력',ico:'https://calendar.eyefun.org/icon.png',pf:['Windows 10 / 11','안드로이드 테스트 참여'],d:'구글 캘린더를 Windows 바탕화면에 늘 띄워 두고 휴대폰과 같은 일정을 쓰는 달력 앱입니다.'},
  {k:'dabom',n:'다봄뷰어',ico:DB.icon,pf:['안드로이드 휴대폰','Google Play 테스트 참여'],d:'HWP·PDF·워드·엑셀·파워포인트·압축 파일을 광고 없이 원본 모양 그대로 보는 문서 뷰어입니다.'},
  {k:'masking',n:'개인정보 마스킹',emo:'🔒',pf:['PC 브라우저(크롬·엣지)','설치 없음'],d:'결재 첨부 PDF의 서명·연락처·이름 가운데 글자 등을 찾아 복원할 수 없게 가립니다.'},
- {k:'regulation',n:'춘해 규정 문의',emo:'⚖️',pf:['웹 브라우저','교내 업무용 · 접속 코드 필요'],d:'하려는 일이 규정에 맞는지 물으면 근거 조문과 절차를 찾아 답합니다.'}
+ {k:'regulation',n:'규정나침반',emo:'⚖️',pf:['웹 브라우저','교내 업무용 · 접속 코드 필요'],d:'춘해 규정 문의. 하려는 일이 규정에 맞는지 물으면 근거 조문과 절차를 찾아 답합니다.'}
 ];
 document.querySelectorAll('.mg-ico[data-k]').forEach(el=>{const t=TOOLS.find(x=>x.k===el.dataset.k);if(t)el.innerHTML=t.ico?'<img src="'+t.ico+'" alt="">':'<b>'+t.emo+'</b>'});
 
@@ -1932,18 +1932,18 @@ function maskPage(){return `
  </ol>
  <p class="dc-note">PDF는 각자 PC의 브라우저 안에서만 처리되며 서버로 전송되지 않습니다. 자동 검출은 완벽하지 않으니 저장 전에 반드시 눈으로 확인해 주세요. 사진 속 얼굴은 직접 상자를 그려 가려야 합니다.</p></section>`}
 
-/* 춘해 규정 문의 — 규정 본문은 이 저장소에 두지 않고 권한이 있는 사람만 여는 claude.ai 화면으로 연결 */
+/* 규정나침반(춘해 규정 문의) — 규정 본문은 이 저장소에 두지 않고 권한이 있는 사람만 여는 claude.ai 화면으로 연결 */
 const REG_URL='https://claude.ai/artifact/AgJAkNwDsm5PXTJWN4aAZR';
 function regPage(){return `
  <section class="dc-hero"><div>
-  <div class="dc-app"><span class="ab-emo">⚖️</span><h3>춘해 규정 문의<small>교내 업무용 · 접속 코드 필요</small></h3></div>
+  <div class="dc-app"><span class="ab-emo">⚖️</span><h3>규정나침반<small>춘해 규정 문의 · 교내 업무용</small></h3></div>
   <p class="dc-lead">하려는 일을 문장으로 적으면 대학 규정과 정부·재정지원사업 지침에서 근거 조문을 찾아 가능 여부와 절차를 알려 줍니다.</p>
   <div class="dc-tags"><span>웹 브라우저</span><span>설치 없음</span><span>권한이 있는 사람만 사용</span></div>
-  <div class="dc-btns"><a class="dc-dl ab-run" href="${REG_URL}" target="_blank" rel="noopener">▶ 규정 문의 열기</a></div>
+  <div class="dc-btns"><a class="dc-dl ab-run" href="${REG_URL}" target="_blank" rel="noopener">▶ 규정나침반 열기</a></div>
   <p class="dc-sub">사용 권한과 접속 코드는 관리자에게 받아야 합니다.</p>
  </div><div class="ab-why"><h4>이용 전에 확인하세요</h4><ul><li>claude.ai에 로그인한 뒤 관리자가 허용한 계정으로만 열 수 있습니다.</li><li>이름, 학번, 연락처 같은 개인정보는 적지 마세요.</li><li>답변은 검토를 돕는 참고 자료입니다. 중요한 결정은 원문과 담당 부서에서 확인하세요.</li></ul></div></section>
  <section>${stit('사용 방법','How to Use')}<ol class="dc-step">
-  <li><b>열기</b>[규정 문의 열기]를 누르고 접속 코드를 넣습니다.</li>
+  <li><b>열기</b>[규정나침반 열기]를 누르고 접속 코드를 넣습니다.</li>
   <li><b>질문하기</b>누가, 어떤 예산으로, 무엇을 하려는지 적습니다.</li>
   <li><b>근거 확인</b>판정과 함께 나온 조문 원문, 시행 여부, 절차를 확인합니다.</li>
  </ol></section>`}
