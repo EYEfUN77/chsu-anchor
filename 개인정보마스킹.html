@@ -589,19 +589,30 @@ function detectTables(pg){
             if (!on(id)) continue; if (rxHit(key, t)){ if (!pg.boxes.some(b=>b.on && b.x<=box.x+4 && b.y<=box.y+4 && b.x+b.w>=box.x+box.w-4 && b.y+b.h>=box.y+box.h-4)) addPartial(pg, cellChars(pg, c), type, 4, {...box}); break; }
           }
         }
-        const midMode = c.label && c.label.id==='o_name' && !on('o_name') && on('o_namemid');
-        if (!c.label || (!on(c.label.id) && !midMode)) return;
+        const ht = cleanT(c.text||'');
+        // 「성명(생년월일)」처럼 한 머리글에 이름·생년월일이 함께 있는 경우
+        const dual = !!c.label && /성명|이름/.test(ht) && /생년월일|생일/.test(ht);
+        const midMode = c.label && (c.label.id==='o_name' || dual) && !on('o_name') && on('o_namemid');
+        if (!c.label || (!on(c.label.id) && !midMode && !(dual && on('o_birth')))) return;
         const below = T.bands.slice(bi+1);
         const colCells = below.map(b=>b.cells.find(o=> Math.min(o.x1,c.x1)-Math.max(o.x0,c.x0) > 0.6*Math.min(o.x1-o.x0, c.x1-c.x0))).filter(Boolean);
         const rightCell = bd.cells[ci+1];
         const headerish = x => !x || x.label || /연번|순번|번호|No|구분|소속|학년|학과|비고|담당|업무|직위|직급|역할|성별|연령|참석|시간|날짜|일자/i.test(cleanT(x.text||''));
-        const isColumn = colCells.length>=2 && headerish(rightCell) && (ci===0 || headerish(bd.cells[ci-1]));
+        // 머리글 행: 칸 대부분이 항목명이고 아래에 행이 있음 → 아래 행이 하나뿐이어도 열로 처리
+        const headerRow = colCells.length>=1 && bd.cells.length>=3 && bd.cells.filter(x=>x.label || headerish(x)).length >= Math.max(3, Math.ceil(bd.cells.length*0.6));
+        const isColumn = headerRow || (colCells.length>=2 && headerish(rightCell) && (ci===0 || headerish(bd.cells[ci-1])));
+        const DATE = /(19|20)?\d{2}\s?[.\-\/년]\s?\d{1,2}\s?[.\-\/월]\s?\d{1,2}/;
         if (isColumn){
           // 같은 열의 아래 칸 중 다른 항목명이 나오기 전까지
           for (const o of colCells){ if (o.label) break;
+            if (dual || c.label.type==='생년월일' || c.label.type==='성명'){
+              const ot=(o.text||'').replace(/\s+/g,' ');
+              if (DATE.test(ot)){ if (on('o_birth')) addPartial(pg, cellChars(pg, o), '생년월일', 4, {x:c.x0+inset, y:o.top+inset, w:c.x1-c.x0-2*inset, h:o.bottom-o.top-2*inset}); continue; }
+              if (dual && !midMode) continue;
+            }
             if (midMode){ if (o.ink && nameCellOK(pg, o)){ const b=midBoxFromInk(o.ink, cellHangulCount(o)); if (b) addBox(pg, b, '이름'); } continue; }
             const x0=c.x0, x1=c.x1; addPartial(pg, PART_KIND[c.label.type] ? cellChars(pg, o) : null, c.label.type, 4, {x:x0+inset, y:o.top+inset, w:x1-x0-2*inset, h:o.bottom-o.top-2*inset}); }
-        } else if (rightCell && !rightCell.label){
+        } else if (rightCell && !rightCell.label && !/^(비고|구분|연번|순번|번호|비\s?고)$/.test(cleanT(rightCell.text||''))){
           // 다음 항목명 칸 전까지의 오른쪽 칸 전체
           if (midMode){ if (rightCell.ink && nameCellOK(pg, rightCell) && !/참석|여부|비고|구분|소속/.test(rightCell.text||'')){ const b=midBoxFromInk(rightCell.ink, cellHangulCount(rightCell)); if (b) addBox(pg, b, '이름'); } return; }
           let x1=rightCell.x1; for (let q=ci+2;q<bd.cells.length && !bd.cells[q].label;q++) x1=bd.cells[q].x1;
@@ -717,7 +728,7 @@ function partialRanges(str, kind){
   }
   if (kind==='birth'){                     // 연도만 보임: 2005. 03. 21. → 2005. **. **
     if (digits.length<6) return null;
-    const y = digits.length>=8 ? 4 : 2;
+    const y = (digits.length>=8 || /^\D*(19|20)\d{2}\D/.test(str)) ? 4 : 2;   // 1977.6.1처럼 짧아도 네 자리 연도는 보임
     return [[digits[y], digits[digits.length-1]+1]];
   }
   if (kind==='addr'){                      // 시·도 + 구·군·읍·면까지 보임, 우편번호·도로명·번지·동·호는 가림
