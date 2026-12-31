@@ -131,6 +131,13 @@
   .redomsg.run{color:#1456F0}
   #summary.flash{animation:flash 1.2s ease}
   @keyframes flash{0%{background:#d9f2e3}100%{background:inherit}}
+  .helpwrap{position:relative;display:inline-block}
+  #edbar .helpbtn{padding:4px 8px;font-size:13px;font-weight:600;background:#eef3fb;color:#17437D;border-radius:6px}
+  #edbar .helpbtn:hover,#edbar .helpbtn[aria-expanded=true]{background:#dce7f8}
+  .helppop{position:absolute;top:calc(100% + 8px);left:0;z-index:50;width:340px;max-width:90vw;background:#fff;border:1px solid #d7dde6;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px 14px;font-size:13px;line-height:1.6;color:#1d2430;text-align:left;white-space:normal}
+  .helppop ul{margin:2px 0 8px;padding-left:18px}
+  #edbar .helppop .helpclose{display:block;margin-left:auto;padding:5px 12px;font-size:13px;background:#1456F0;color:#fff;border-radius:6px}
+  @media (max-width:820px){.helppop{position:fixed;left:5vw;right:5vw;top:120px;width:auto}}
   .autohint{margin:6px 0 0;color:#1456F0}
   .opt.part{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
   .maker{margin:18px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:#5b6575;line-height:1.6}
@@ -245,7 +252,23 @@
     <span class="sep"></span>
     <label><input type="checkbox" id="o_preview"> 검은 상자로 미리보기</label>
     <button id="btnDraw" class="touchonly" title="켜면 손가락으로 끌어서 새 가림 상자를 그립니다">✏️ 상자 그리기</button>
-    <span class="hint" title="상자 클릭: 선택 · 끌기: 이동 · 모서리 점: 크기 조절 · Delete: 삭제 · 더블클릭/H: 가림↔해제 · 빈 곳 끌기: 새 상자 · Ctrl+Z/Ctrl+Y: 되돌리기/다시 실행">ⓘ 사용법</span>
+    <span class="helpwrap"><button type="button" class="helpbtn" id="btnHelp" aria-expanded="false">ⓘ 사용법</button>
+      <div class="helppop" id="helpPop" hidden>
+        <b>가린 상자 고치기</b>
+        <ul>
+          <li><b>상자 클릭</b> → 선택 (모서리 점을 끌어 크기 조절, 상자를 끌어 이동)</li>
+          <li><b>Delete</b> 키 또는 「삭제」 → 상자 지우기</li>
+          <li><b>더블클릭</b> 또는 <b>H</b> 키 → 가림 ↔ 해제</li>
+          <li><b>빈 곳을 끌기</b> → 새 상자 그리기 (휴대폰: 「상자 그리기」 버튼)</li>
+          <li><b>방향키</b> → 1칸 이동 (Shift: 10칸) · <b>Esc</b> → 선택 해제</li>
+          <li><b>Ctrl+Z / Ctrl+Y</b> → 되돌리기 / 다시 실행</li>
+        </ul>
+        <b>쪽 단위</b>
+        <ul><li>각 쪽 위의 「쪽 전체 가림」, 「저장에서 제외」</li></ul>
+        <b>확인 후 저장</b>
+        <ul><li>「검은 상자로 미리보기」로 저장될 모습을 확인한 뒤 「마스킹 확정·PDF 저장」</li></ul>
+        <button type="button" class="helpclose" id="btnHelpClose">닫기</button>
+      </div></span>
     <span id="edstatus"></span>
     <button id="btnSave2" class="save2" title="가림을 확정하고 PDF로 저장">마스킹 확정·PDF 저장</button>
     <button id="btnReset2" title="열린 PDF를 메모리에서 지우고 처음 화면으로">닫기(메모리 삭제)</button>
@@ -390,6 +413,7 @@ async function processAll(){
     page.cleanup();
     status(`${i} / ${n}쪽 표 구조 분석 중…`);
     try { await analyzeTables(pg, canvas); } catch(e){ console.warn(e); pg.tables=[]; }
+    pg.ink = darkMap(canvas);   // 서명·도장 유무 판단용 작은 흑백 지도
     // 화면 표시용 축소 이미지만 남기고 고해상도 그림은 즉시 폐기(메모리 절약)
     const k = Math.min(1, 1100/canvas.width), d = document.createElement('canvas');
     d.width=Math.round(canvas.width*k); d.height=Math.round(canvas.height*k);
@@ -634,12 +658,12 @@ const SURNAME2 = ['남궁','황보','제갈','선우','독고','사공','서문'
 const SURNAME1 = new Set('김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명반왕금옥육맹모탁어편봉'.split(''));
 const TITLES = ['부위원장','위원장','위원','교수','부교수','조교수','연구원','책임연구원','선임연구원','연구교수','부단장','사업단장','단장','부처장','처장','본부장','센터장','원장','총장','부총장','팀장','과장','계장','실장','주무관','학생','대표','조교','강사','선생님','선생','님','씨','담당자','책임자','신청인','작성자','확인자','제출자','운영자','간사','팀원','학과장','학장','이사','사무국장','국장','협조자','기안자'];
 const LABEL_BEFORE = /(성명|이름|성함|대표|교수|담당자|책임자|신청인|작성자|확인자|제출자|운영자|연구원|위원|강사|학생)$/;
-const NAME_STOP = new Set(['조사자','조사관','확인자','신청자','추천자','수상자','대상자','참가자','참석자','관리자','사용자','지원자','합격자','응시자','수혜자','결재자','전문인','신설','주요','주요근','장기','조교','이상자','심사자','평가자','감독자','문의처','연락자','소속','공적','선정자','전문가','강사진','진행자','발표자','토론자','사회자','좌장','문서의','서명은','서명부','마스킹','강사료','연구원오','위원장','부위원','양식','상기','이하여','김해시','이용자','전체적','정기적','장기적','주기적','이경우','이때','이를','이에','이와','이는','이번주','정도로','조사를','안전한','이상','이하','이번','이후','정도','조사','장소','안건','진행','주요','구분','강의','유지','전문','한국','신청','안전','오후','임시','하위','지역','기타','사업','운영','관련','교육','김해','서울','부산','울산','대구','광주','대전','인천','경기','이용','전체','전공','최종','최대','최소','고용','고등','남구','동구','북구','중구','서구','우수','주관','주최','이수','도시','도서','소속','소계','합계','장학','장학금','성명','이름','위원','강사','교수','대표','학생','정원','정보','정책','조정','조직','연구','연구원','현장','현황','변경','변경안','하계','동계','기간','시간','시작','종료','방법','방식','목적','목표','성과','성과지표','예산','결과','계획','보고','공문','공고','공동','공유','공지','기관','기업','기준','기록','지원','지침','진단','주제','주차','차시','회의','회의록','회의비','위원회','연락처','학년','학과','학번','서명','확인','신규','설명','설계','선정','선발','석사','박사','한방','한글','한도','한편','한계','오전','오늘','오류','안내','안정','안양','양식','양산','남자','여자','여성','남성','민간','민원','진주','국가','국내','국외','국제','명단','명칭','마감','마련','방문','방안','방침','배정','배치','배포','백만','허가','허용','심사','심의','노동','노인','하나','하루','하단','상단','홍보','고객','고려','문의','문서','문제','문화','손실','손해','송부','송금','류형','유형','유효','전국','전년','전달','전반','전원','전자','전화','전후','차년','차량','차액','차이','주간','주말','주소','주의','구성','구입','구축','우선','우편','우리','민원','나이','지급','지도','지역','지정','지출','지표','채용','채점','천원','방향','공간','공개','공급','공무','현금','현재','함께','변동','변화','염려','여부','여건','추가','추진','추천','도입','도움','소개','소요','석차','선택','선행','설문','마을','길이','연간','연계','연구비','연도','연장','위치','위험','표준','표시','명확','기본','기획','반영','반기','라인','왕복','금액','금년','금일','옥외','육성','인원','인력','인건비','인사','인증','맹목','제공','제출','제한','모집','모두','모델','탁월','국비','어린이','은행','편성','편집','용도','용역','예정','예비','예산서','경우','경영','경력','봉사','사례','사용','사전','사항','부서','부담','부문','가능','가정','복지','태도','목록','형태','피드백','두번','감사','음식','빈도','동의','동안','온라인','호실','범위','좌석','시설','시행','시험']);
+const NAME_STOP = new Set(['신청인','영수인','수령인','청구인','작성인','대표자','추천인','보증인','소숙','조사자','조사관','확인자','신청자','추천자','수상자','대상자','참가자','참석자','관리자','사용자','지원자','합격자','응시자','수혜자','결재자','전문인','신설','주요','주요근','장기','조교','이상자','심사자','평가자','감독자','문의처','연락자','소속','공적','선정자','전문가','강사진','진행자','발표자','토론자','사회자','좌장','문서의','서명은','서명부','마스킹','강사료','연구원오','위원장','부위원','양식','상기','이하여','김해시','이용자','전체적','정기적','장기적','주기적','이경우','이때','이를','이에','이와','이는','이번주','정도로','조사를','안전한','이상','이하','이번','이후','정도','조사','장소','안건','진행','주요','구분','강의','유지','전문','한국','신청','안전','오후','임시','하위','지역','기타','사업','운영','관련','교육','김해','서울','부산','울산','대구','광주','대전','인천','경기','이용','전체','전공','최종','최대','최소','고용','고등','남구','동구','북구','중구','서구','우수','주관','주최','이수','도시','도서','소속','소계','합계','장학','장학금','성명','이름','위원','강사','교수','대표','학생','정원','정보','정책','조정','조직','연구','연구원','현장','현황','변경','변경안','하계','동계','기간','시간','시작','종료','방법','방식','목적','목표','성과','성과지표','예산','결과','계획','보고','공문','공고','공동','공유','공지','기관','기업','기준','기록','지원','지침','진단','주제','주차','차시','회의','회의록','회의비','위원회','연락처','학년','학과','학번','서명','확인','신규','설명','설계','선정','선발','석사','박사','한방','한글','한도','한편','한계','오전','오늘','오류','안내','안정','안양','양식','양산','남자','여자','여성','남성','민간','민원','진주','국가','국내','국외','국제','명단','명칭','마감','마련','방문','방안','방침','배정','배치','배포','백만','허가','허용','심사','심의','노동','노인','하나','하루','하단','상단','홍보','고객','고려','문의','문서','문제','문화','손실','손해','송부','송금','류형','유형','유효','전국','전년','전달','전반','전원','전자','전화','전후','차년','차량','차액','차이','주간','주말','주소','주의','구성','구입','구축','우선','우편','우리','민원','나이','지급','지도','지역','지정','지출','지표','채용','채점','천원','방향','공간','공개','공급','공무','현금','현재','함께','변동','변화','염려','여부','여건','추가','추진','추천','도입','도움','소개','소요','석차','선택','선행','설문','마을','길이','연간','연계','연구비','연도','연장','위치','위험','표준','표시','명확','기본','기획','반영','반기','라인','왕복','금액','금년','금일','옥외','육성','인원','인력','인건비','인사','인증','맹목','제공','제출','제한','모집','모두','모델','탁월','국비','어린이','은행','편성','편집','용도','용역','예정','예비','예산서','경우','경영','경력','봉사','사례','사용','사전','사항','부서','부담','부문','가능','가정','복지','태도','목록','형태','피드백','두번','감사','음식','빈도','동의','동안','온라인','호실','범위','좌석','시설','시행','시험']);
 function validName(n, allow){
   if (!/^[가-힣]+$/.test(n)) return false;
   const two = SURNAME2.some(s=>n.startsWith(s));
   if (!two && !SURNAME1.has(n[0])) return false;
-  if (NAME_STOP.has(n)) return false;
+  if (NAME_STOP.has(n) || new Set(n).size===1) return false;
   const L=n.length; return allow ? ((L>=2 && L<=3) || (two && L===4)) : (L===3 || (two && L===4));
 }
 // 점이 들어 있는 표 칸과 그 칸의 한글 글자들
@@ -843,10 +867,41 @@ function spacedStr(L){
 function medH(chs){ const a=chs.map(c=>c.y1-c.y0).sort((x,y)=>x-y); return a[Math.floor(a.length/2)]||10; }
 function bboxOf(chs, pad){ const p=pad||0; const x0=Math.min(...chs.map(c=>c.x0)), y0=Math.min(...chs.map(c=>c.y0));
   return {x:x0-p, y:y0-p, w:Math.max(...chs.map(c=>c.x1))-x0+2*p, h:Math.max(...chs.map(c=>c.y1))-y0+2*p}; }
+function darkMap(canvas){
+  const k=Math.min(1, 700/canvas.width), w=Math.round(canvas.width*k), h=Math.round(canvas.height*k);
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.drawImage(canvas,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data, m=new Uint8Array(w*h);
+  for (let i=0;i<w*h;i++){ const o=i*4, r=d[o], g=d[o+1], bl=d[o+2], mx=Math.max(r,g,bl), mn=Math.min(r,g,bl);
+    if (mx-mn > 70 && mx > 90) m[i]=2;            // 빨강·파랑 등 색 잉크(도장·볼펜)
+    else if (r*0.3+g*0.59+bl*0.11 < 150) m[i]=1; }
+  c.width=c.height=0; return {w, h, k, m};
+}
+// 상자 안에 인쇄 글자·괘선·밑줄이 아닌 잉크(서명·도장)가 있는지
+function hasSignInk(pg, b){
+  const I=pg.ink, k=I.k;
+  const x0=Math.max(0,Math.floor(b.x*k)), y0=Math.max(0,Math.floor(b.y*k)), x1=Math.min(I.w-1,Math.ceil((b.x+b.w)*k)), y1=Math.min(I.h-1,Math.ceil((b.y+b.h)*k));
+  const bw=x1-x0+1, bh=y1-y0+1; if (bw<4||bh<4) return false;
+  const g=new Uint8Array(bw*bh);
+  for (let y=0;y<bh;y++) for (let x=0;x<bw;x++) g[y*bw+x]=I.m[(y0+y)*I.w+x0+x];
+  // 인쇄 글자 자리는 지움 (스캔 쪽은 「(서명)」「(인)」 같은 안내 글자만)
+  const label=/[()（）서명인○◯〇:：성날]/;
+  for (const L of pg.lines) for (const c of L.chars){
+    if (pg.mode==='OCR' && !label.test(c.c)) continue;
+    const a=Math.floor(c.x0*k)-1-x0, bb=Math.floor(c.y0*k)-1-y0, e=Math.ceil(c.x1*k)+1-x0, f=Math.ceil(c.y1*k)+1-y0;
+    if (e<0||f<0||a>=bw||bb>=bh) continue;
+    for (let y=Math.max(0,bb);y<Math.min(bh,f);y++) for (let x=Math.max(0,a);x<Math.min(bw,e);x++) if (g[y*bw+x]===1) g[y*bw+x]=0;
+  }
+  // 긴 가로·세로 선(밑줄·괘선)은 지움
+  for (let y=0;y<bh;y++){ let run=0, mx=0; for (let x=0;x<bw;x++){ run=g[y*bw+x]?run+1:0; if (run>mx) mx=run; } if (mx>bw*0.35) for (let x=0;x<bw;x++) g[y*bw+x]=0; }
+  for (let x=0;x<bw;x++){ let run=0, mx=0; for (let y=0;y<bh;y++){ run=g[y*bw+x]?run+1:0; if (run>mx) mx=run; } if (mx>bh*0.6) for (let y=0;y<bh;y++) g[y*bw+x]=0; }
+  let n=0, col=0; for (let i=0;i<g.length;i++){ if (g[i]) n++; if (g[i]===2) col++; }
+  return col >= 8 || n >= Math.max(12, bw*bh*0.012);
+}
 function addBox(pg, b, type){
   const W=pg.W, H=pg.H;
   b.x=Math.max(0,b.x); b.y=Math.max(0,b.y); b.w=Math.min(W-b.x,b.w); b.h=Math.min(H-b.y,b.h);
   if (b.w<3||b.h<3) return null;
+  if ((type==='서명' || type==='날인' || type==='서명란') && pg.ink && !hasSignInk(pg, b)) return null;   // 서명·도장이 실제로 없으면 가리지 않음
   if (pg.boxes.some(o=>o.type===type && Math.abs(o.x-b.x)<4 && Math.abs(o.y-b.y)<4 && Math.abs(o.w-b.w)<6)) return null;
   // 이미 다른 상자가 거의 덮고 있으면 겹쳐 만들지 않음
   const cov = o => { const ix=Math.max(0,Math.min(o.x+o.w,b.x+b.w)-Math.max(o.x,b.x)), iy=Math.max(0,Math.min(o.y+o.h,b.y+b.h)-Math.max(o.y,b.y)); return ix*iy/Math.max(1,b.w*b.h); };
@@ -1159,6 +1214,13 @@ $('btnAllOff').addEventListener('click', ()=>setAll(false));
 ['o_sign','o_rrn','o_mobile','o_acct','o_email','o_stuid','o_addr','o_birth','o_namemid','o_tel','o_partial'].forEach(id=>{ const e=$(id); if (e) e.addEventListener('change', ()=>{ autoRedo(); }); });
 { let tm=null; $('words').addEventListener('input', ()=>{ clearTimeout(tm); tm=setTimeout(()=>{ autoRedo(); }, 800); }); }
 
+// 사용법 열기·닫기
+{ const pop=$('helpPop'), bt=$('btnHelp');
+  const set=v=>{ pop.hidden=!v; bt.setAttribute('aria-expanded', v?'true':'false'); };
+  bt.addEventListener('click', e=>{ e.stopPropagation(); set(pop.hidden); });
+  $('btnHelpClose').addEventListener('click', ()=>set(false));
+  document.addEventListener('click', e=>{ if (!pop.hidden && !pop.contains(e.target) && e.target!==bt) set(false); });
+  document.addEventListener('keydown', e=>{ if (e.key==='Escape' && !pop.hidden) set(false); }, true); }
 // ---------- 저장: 모든 쪽을 그림으로 다시 만들기 ----------
 $('btnSave').addEventListener('click', async ()=>{
   const btn=$('btnSave');
