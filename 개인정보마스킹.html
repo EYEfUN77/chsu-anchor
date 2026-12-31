@@ -113,6 +113,7 @@
   #drop.loaded .note,#drop.loaded b{display:none}
   #drop.loaded #status{font-size:12px;margin-top:4px;white-space:normal}
   #drop.loaded::before{content:'📂 다른 PDF 열기 (여기를 누르거나 끌어다 놓기)';font-size:13px;color:var(--navy);font-weight:600}
+  .autohint{margin:6px 0 0;color:#1456F0}
   .opt.part{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
   .maker{margin:18px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:#5b6575;line-height:1.6}
   .maker a{color:var(--navy);font-weight:600;text-decoration:none}
@@ -141,6 +142,7 @@
   <label class="opt"><input type="checkbox" id="o_namemid"> 이름 가운데 글자만 (홍길동 → 홍O동)</label>
   <input type="checkbox" id="o_name" hidden>
   <label class="opt"><input type="checkbox" id="o_tel"> 일반전화번호 (기관 대표번호 포함)</label>
+  <p class="note autohint">※ PDF를 연 뒤에도 체크를 바꾸면 <b>바로 다시 검출</b>됩니다.</p>
   <label class="opt part"><input type="checkbox" id="o_partial" checked> <span><b>일부만 가리기</b> (권장)<br><span class="note">번호는 앞뒤 2자리 · 이메일은 아이디 앞 2글자와 도메인 · 주소는 구·군·읍·면까지 · 생년월일은 연도만 보이고 나머지를 가림. 끄면 값 전체를 가림.</span></span></label>
   <h2>② 추가로 가릴 단어</h2>
   <textarea id="words" placeholder="쉼표로 구분 (예: 홍길동, 김철수)&#10;띄어쓰기가 달라도 찾습니다."></textarea>
@@ -989,8 +991,12 @@ $('btnRedetect').addEventListener('click', async ()=>{
   if (!doc) return;
   const needOCR = $('o_forceocr').checked && pages.some(p=>p.mode!=='OCR');
   if (needOCR){ ['btnSave','btnReset','btnRedetect'].forEach(id=>$(id).disabled=true); await processAll(); return; }
-  commit(); sel=null; pages.forEach(p=>{ detect(p); drawBoxes(p); }); updateSummary(); status('다시 검출했습니다. (직접 고치거나 지운 상자는 그대로 유지)');
+  commit(); sel=null; pages.forEach(p=>{ detect(p); drawBoxes(p); }); updateSummary(); status(`다시 검출했습니다: 가림 ${pages.reduce((a,p)=>a+p.boxes.filter(b=>b.on).length,0)}개 (직접 고치거나 지운 상자는 그대로 유지)`);
 });
+
+// 검출 항목을 바꾸면 바로 다시 검출 (문서를 다시 열 필요 없음)
+['o_sign','o_rrn','o_mobile','o_acct','o_email','o_stuid','o_addr','o_birth','o_namemid','o_tel','o_partial'].forEach(id=>{ const e=$(id); if (e) e.addEventListener('change', ()=>{ if (doc && pages.length && !$('btnRedetect').disabled) $('btnRedetect').click(); }); });
+{ let tm=null; $('words').addEventListener('input', ()=>{ clearTimeout(tm); tm=setTimeout(()=>{ if (doc && pages.length && !$('btnRedetect').disabled) $('btnRedetect').click(); }, 800); }); }
 
 // ---------- 저장: 모든 쪽을 그림으로 다시 만들기 ----------
 $('btnSave').addEventListener('click', async ()=>{
