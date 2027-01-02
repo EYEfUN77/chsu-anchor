@@ -1322,5 +1322,13 @@
  "춘해 규정 문의. 하려는 일이 규정에 맞는지 물으면 근거 조문과 절차를 찾아 답합니다.": "Choonhae Regulation Q&A. Ask whether something is allowed, and it answers with the relevant articles and procedures.",
  "일부 메뉴는 접속 코드 필요": "Some menus require an access code",
  "▶ 규정나침반 열기": "▶ Open Regulation Compass",
- "문의하기와 자료 현황은 코드 없이 쓸 수 있습니다. 규정 찾기와 문의 기록에 필요한 접속 코드는 관리자에게 받으세요.": "You can ask questions and view the collection status without a code. Ask the administrator for the access code needed for regulation search and question history."
+ "문의하기와 자료 현황은 코드 없이 쓸 수 있습니다. 규정 찾기와 문의 기록에 필요한 접속 코드는 관리자에게 받으세요.": "You can ask questions and view the collection status without a code. Ask the administrator for the access code needed for regulation search and question history.",
+ "메뉴별 접속 코드": "Access code by menu",
+ "문의는 코드 없이": "No code needed to ask",
+ "문의하기, 자료 현황": "Ask a question, Collection status",
+ "접속 코드 없이 누구나 바로 쓸 수 있습니다.": "Anyone can use these right away without an access code.",
+ "규정 찾기, 문의 기록": "Find regulations, Question history",
+ "접속 코드가 필요합니다. 오른쪽 위 로그인에서 넣습니다.": "An access code is required. Enter it under Log in at the top right.",
+ "원본 규정 확인, 관리자 메뉴": "View original regulations, Administrator menu",
+ "관리자만 쓸 수 있습니다.": "For the administrator only."
 }

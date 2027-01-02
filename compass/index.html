@@ -12,6 +12,8 @@
 <section id="v-ask">
   <div class="hero"><svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="h0" x2="1" y2=".6"><stop stop-color="#5f8dff"/><stop offset=".5" stop-color="#a6dcff"/><stop offset="1" stop-color="#f3faff"/></linearGradient><linearGradient id="k0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path fill="url(#h0)" d="M0 0h1200v500H0z"/><path fill="#8fb0ff" opacity=".6" d="M250 30 640 65 860 500H470z"/><path fill="url(#k0)" d="M225 0h25l220 500h-40zM610 0h130l260 500H850zM1040 0h40l120 130v60zM0 270l110 230H40L0 380z"/><path stroke="#fff" stroke-width="1.500" opacity=".7" d="m250 30 220 470M615 0l250 500M0 270l110 230"/><g class="comp" transform="translate(1010 250)" opacity=".9"><circle r="150" fill="#fff" opacity=".28"/><circle r="150" fill="none" stroke="#fff" stroke-width="3"/><circle r="118" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><g stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M0-142v18M0 142v-18M-142 0h18M142 0h-18"/></g><g transform="rotate(38)"><path d="M0-104 25 0H-25z" fill="#2f62e6"/><path d="M0 104 25 0H-25z" fill="#fff"/></g><circle r="10" fill="#0b1440"/></g></svg><h2>이 일, 해도 되나요?</h2><p>하려는 일을 적으면 규정에서 근거를 찾아 답합니다</p></div>
   <div class="in">
+  <form id="topform" class="card" hidden><label class="sr" for="topq">이어서 물을 내용</label><input id="topq" maxlength="3000" autocomplete="off" placeholder="이어서 물을 내용을 적어 주세요">
+    <button type="button" data-fresh>새 문의</button><button class="main">규정 확인</button><p id="toppii" class="note" role="alert" hidden></p></form>
   <div id="turns" aria-live="polite"></div>
   <form id="askform" class="card">
     <label for="question"><strong id="qlabel">문의 내용</strong></label>
@@ -19,7 +21,7 @@
     <p id="noai" class="note" hidden>AI가 아직 연결되지 않아 문의할 수 없습니다. 접속 코드가 있으면 <a href="#login">로그인</a>해 보세요.</p>
     <p id="piimsg" class="note" role="alert" hidden></p>
     <div class="row end"><span class="sub">이름, 학번 같은 개인정보는 빼고 적어 주세요.</span>
-    <span class="row"><button type="button" id="fresh" hidden>새 문의</button><button class="main" id="go" disabled>규정 확인</button></span></div>
+    <span class="row"><button type="button" id="undo" hidden>이전 답변 다시 보기</button><button type="button" id="fresh" data-fresh hidden>새 문의</button><button class="main" id="go" disabled>규정 확인</button></span></div>
   </form>
   <div id="examples" class="sec"><div class="sh"><p>무엇이 궁금하신가요?</p><h3>이렇게 물어보세요</h3></div><div class="eg"></div></div>
   <div id="services" class="sec"><div class="sh"><h3>필요한 규정을 바로 찾아보세요</h3></div><div class="svc">
