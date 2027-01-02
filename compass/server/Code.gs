@@ -23,7 +23,7 @@ function setup() {
 /* ---------- 요청 받기 ---------- */
 const OPEN = { hello: hello_, login: login_, verify: verify_, forgot: forgot_, reset: reset_ };
 const USER = { docs: docs_, find: find_, doc: doc_, plan: plan_, answer: answer_, out: out_ };
-const ADMIN = { origin: origin_, part: part_, state: state_, setUser: setUser_, setAdmin: setAdmin_, setAi: setAi_, testAi: testAi_, setLimit: setLimit_, forget: forget_ };
+const ADMIN = { origin: origin_, part: part_, state: state_, setUser: setUser_, setAdmin: setAdmin_, setAi: setAi_, testAi: testAi_, setClaude: setClaude_, setLimit: setLimit_, forget: forget_ };
 const has_ = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function doGet() { return send_({ ok: 1, name: 'regulation' }); }
 function doPost(e) { let q; try { q = JSON.parse(e.postData.contents); } catch (x) { return send_({ err: '요청을 읽지 못했습니다.' }); } return send_(handle_(q)); }
@@ -97,7 +97,7 @@ function out_(q) { cache_().remove('ses' + mac_(q.key)); return {}; }
 /* ---------- 관리자 설정 ---------- */
 function state_() {
   const A = get_('ADMIN'), U = get_('USER'), I = get_('AI');
-  return { admin: A.date, dev: (A.dev || []).length, user: U ? U.date : '', ai: I ? { kind: I.kind, model: I.model, url: I.url || '', id: I.id || '', key: !!I.key, date: I.date } : null, limit: limit_(), used: Number(cache_().get('ask' + now_()) || 0), folder: links_().folder };
+  return { admin: A.date, dev: (A.dev || []).length, user: U ? U.date : '', ai: I ? { kind: I.kind, model: I.model, url: I.url || '', id: I.id || '', key: !!I.key, date: I.date } : null, claude: get_('CLAUDE') ? { model: get_('CLAUDE').model, date: get_('CLAUDE').date } : null, limit: limit_(), used: Number(cache_().get('ask' + now_()) || 0), folder: links_().folder };
 }
 function setUser_(q) { return locked_(() => { if (q.off) { props_().deleteProperty('USER'); return state_(); } checkCode_(q.code); if (seal_('admin', q.code) === get_('ADMIN').h) fail_('관리자 접속 코드와 같습니다. 다른 코드로 정해 주세요.'); put_('USER', { h: seal_('user', q.code), gen: Date.now(), date: now_() }); return state_(); }); }
 function setAdmin_(q) { return locked_(() => { checkCode_(q.code); const U = get_('USER'), A = get_('ADMIN'); if (U && seal_('user', q.code) === U.h) fail_('다른 분께 알려 주는 접속 코드와 같습니다. 다른 코드로 정해 주세요.'); put_('ADMIN', { h: seal_('admin', q.code), gen: Date.now(), date: now_(), dev: A.dev }); return Object.assign(state_(), open_('admin')); }); }
@@ -113,9 +113,17 @@ function setAi_(q) {
     I.url = String(q.url || '').trim().replace(/\/+$/, ''); if (!/^https:\/\/[\w.-]+(:\d+)?(\/[\w.\/-]*)?$/.test(I.url)) fail_('주소는 https://로 시작해야 합니다.');
     I.id = String(q.id || '').trim(); I.secret = String(q.secret || '').trim() || (same ? old.secret : '') || ''; if (!I.key && !(I.id && I.secret)) fail_('열쇠 없이 열려 있는 AI는 연결하지 않습니다. API 열쇠나 Cloudflare Access 값을 넣어 주세요.');
   }
-  put_('AI', I); return state_();
+  put_('AI', I); cache_().removeAll([I.model].concat(SPARE).map(slow_)); return state_();
 }
-function testAi_() { const t = Date.now(), r = ai_('JSON만 출력한다.', '다음 JSON을 그대로 출력한다: {"ok":"연결됨"}'); if (!r || !r.ok) fail_('연결은 됐지만 답의 모양이 맞지 않습니다.'); return { ms: Date.now() - t }; }
+// 클로드는 관리자만 쓴다. 열쇠도 따로 둔다
+function setClaude_(q) {
+  if (q.off) { props_().deleteProperty('CLAUDE'); return state_(); }
+  const old = get_('CLAUDE') || {}, C = { model: String(q.model || '').trim(), key: String(q.token || '').trim() || old.key || '', date: now_() };
+  if (!/^claude-[\w.-]{1,80}$/.test(C.model)) fail_('모델 이름은 claude-로 시작해야 합니다.');
+  if (!/^sk-ant-/.test(C.key) || /^sk-ant-admin/.test(C.key)) fail_('클로드 API 열쇠를 넣어 주세요. sk-ant-api로 시작합니다.');
+  put_('CLAUDE', C); return state_();
+}
+function testAi_(q) { const t = Date.now(), r = ai_('JSON만 출력한다.', '다음 JSON을 그대로 출력한다: {"ok":"연결됨"}', q.who === 'claude' ? 'admin' : '', 15); if (!r || !r.ok) fail_('연결은 됐지만 답의 모양이 맞지 않습니다.'); return { ms: Date.now() - t, by: BY_ }; }
 
 /* ---------- 드라이브 ---------- */
 function req_(url, headers) { return { url: url, headers: Object.assign({ Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, headers || {}), muteHttpExceptions: true }; }
@@ -149,7 +157,7 @@ function texts_(ids) {
   return out;
 }
 const pub_ = d => ({ id: d.id, n: d.n, org: d.org, k: d.k, c: d.c, s: d.s, d: d.d, db: d.db, ocr: d.ocr, m: d.m, z: d.z - d.a });
-function docs_() { const x = load_(); return { built: x.built, docs: x.docs.map(pub_), ai: !!get_('AI') }; }
+function docs_(q, role) { const x = load_(); return { built: x.built, docs: x.docs.map(pub_), ai: !!(get_('AI') || role === 'admin' && get_('CLAUDE')) }; }
 function doc_(q) { const x = load_(), d = x.docs.filter(y => y.id === q.id)[0]; if (!d) fail_('없는 규정입니다.'); const ids = []; for (let i = d.a; i < d.z; i++) ids.push(i); const t = texts_(ids); return { chunks: ids.map(i => ({ i: i, label: x.labels[i], text: t[i] })) }; }
 const NOW = { '현행': 1, '확인 필요': 1 };
 function find_(q) {
@@ -179,29 +187,63 @@ function b64_(s) {
 }
 
 /* ---------- AI 연결 ----------
-   여기만 바꾸면 다른 AI로 옮길 수 있다. gemini: 구글. openai: OpenAI 형식을 쓰는 연구실 AI(vLLM, Ollama 등) */
-function ai_(system, user) {
-  const I = get_('AI'); if (!I) fail_('AI가 아직 연결되지 않았습니다. 관리자에게 알려 주세요.', 'ai');
-  const call = plain => {
-    let url, h = {}, b;
-    if (I.kind === 'gemini') {
-      url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(I.model) + ':generateContent'; h['x-goog-api-key'] = I.key;
-      b = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }] };
-      if (!plain) b.generationConfig = { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } };
-    } else {
-      url = I.url + '/chat/completions'; if (I.key) h.Authorization = 'Bearer ' + I.key; if (I.id) { h['CF-Access-Client-Id'] = I.id; h['CF-Access-Client-Secret'] = I.secret; }
-      b = { model: I.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: .1 }; if (!plain) b.response_format = { type: 'json_object' };
-    }
-    return UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: h, payload: JSON.stringify(b), muteHttpExceptions: true, followRedirects: false });
-  };
-  let r; try { r = call(); if (r.getResponseCode() === 400) r = call(true); else if (r.getResponseCode() >= 500) { Utilities.sleep(2000); r = call(); } } catch (x) { console.error('AI 연결 ' + x.message); fail_('AI에 연결하지 못했거나 답이 너무 늦습니다. 잠시 뒤 다시 시도해 주세요.', 'ai'); }
-  const c = r.getResponseCode();
-  if (c !== 200) { console.error('AI 응답 ' + c + ' ' + r.getContentText().slice(0, 300)); fail_(c === 429 ? 'AI 사용 한도에 걸렸습니다. 조금 뒤 다시 시도해 주세요.' : c === 400 || c === 401 || c === 403 || c === 404 ? 'AI가 연결을 받아 주지 않았습니다. 관리자가 열쇠와 모델 이름을 확인해야 합니다.' : 'AI가 응답하지 않습니다. 잠시 뒤 다시 시도해 주세요.', 'ai'); }
-  let t = ''; try { const o = JSON.parse(r.getContentText()); t = I.kind === 'gemini' ? o.candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join('') : o.choices[0].message.content; } catch (x) {}
-  t = String(t).replace(/<think>[\s\S]*?<\/think>/g, ''); const a = t.indexOf('{'), z = t.lastIndexOf('}');
-  try { return JSON.parse(t.slice(a, z + 1)); } catch (x) { fail_('AI의 답을 읽지 못했습니다. 다시 시도해 주세요.', 'ai'); }
+   관리자는 클로드(연결했을 때), 다른 분은 구글 AI나 연구실 AI(OpenAI 형식: vLLM, Ollama 등)가 답한다.
+   여기만 바꾸면 다른 AI로 옮길 수 있다 */
+const T0 = Date.now(), left_ = () => Math.floor(330 - (Date.now() - T0) / 1000); // 서버는 한 번에 6분까지만 일한다
+const SPARE = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], slow_ = m => 'slow' + m; // 고른 구글 모델이 막히면 차례로 쓴다
+let BY_ = null; // 마지막으로 답한 AI
+const claudeFor_ = role => role === 'admin' ? get_('CLAUDE') : null;
+function post_(url, h, b, wait) {
+  const s = Math.min(wait, left_()); if (s < 5) fail_('답이 너무 늦어 멈췄습니다. 잠시 뒤 다시 시도해 주세요.', 'ai');
+  try { const r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: h, payload: JSON.stringify(b), muteHttpExceptions: true, followRedirects: false, timeoutSeconds: s }); return { c: r.getResponseCode(), t: r.getContentText() }; }
+  catch (x) { console.error('AI 연결 ' + String(x.message).slice(0, 200)); return { c: 0, t: '' }; }
 }
-const budget_ = () => (get_('AI') || {}).kind === 'openai' ? 60000 : 150000;
+function json_(t) { t = String(t).replace(/<think>[\s\S]*?<\/think>/g, ''); try { const o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); return o && typeof o === 'object' ? o : null; } catch (x) { return null; } }
+const why_ = c => c === 429 ? 'AI 사용 한도에 걸렸습니다. 조금 뒤 다시 시도해 주세요.' : c === 400 || c === 401 || c === 403 || c === 404 ? 'AI가 연결을 받아 주지 않았습니다. 관리자가 열쇠와 모델 이름을 확인해야 합니다.' : c === 200 ? 'AI의 답을 읽지 못했습니다. 다시 시도해 주세요.' : 'AI가 붐벼 답하지 않습니다. 잠시 뒤 다시 시도해 주세요.';
+// wait: 첫 AI를 기다리는 초
+function ai_(system, user, role, wait) {
+  const C = claudeFor_(role); if (C) return claude_(C, system, user, wait);
+  const I = get_('AI'); if (!I) fail_('AI가 아직 연결되지 않았습니다. 관리자에게 알려 주세요.', 'ai');
+  return I.kind === 'gemini' ? gemini_(I, system, user, wait) : lab_(I, system, user);
+}
+function gemini_(I, system, user, wait) {
+  const all = [I.model].concat(SPARE.filter(m => m !== I.model)), ok = all.filter(m => !cache_().get(slow_(m))), go = ok.length ? ok : all; let c = 0;
+  for (const m of go) {
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', h = { 'x-goog-api-key': I.key }, w = m === I.model ? wait : Math.max(30, wait * 1.5);
+    const b = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } };
+    let r = post_(url, h, b, w); if (r.c === 400) { delete b.generationConfig; r = post_(url, h, b, w); } c = r.c;
+    if (c === 200) { let t = ''; try { t = JSON.parse(r.t).candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join(''); } catch (x) {} const o = json_(t); if (o) { BY_ = { kind: 'gemini', model: m, first: I.model }; return o; } continue; }
+    console.error('AI 응답 ' + m + ' ' + c + ' ' + r.t.slice(0, 300));
+    if (c === 400 || c === 401 || c === 403 || c === 404 && m === I.model) break;
+    cache_().put(slow_(m), '1', 600); // 10분 동안은 기다리지 않고 다음 모델로 간다
+  }
+  fail_(why_(c), 'ai');
+}
+function lab_(I, system, user) {
+  const h = {}; if (I.key) h.Authorization = 'Bearer ' + I.key; if (I.id) { h['CF-Access-Client-Id'] = I.id; h['CF-Access-Client-Secret'] = I.secret; }
+  const b = { model: I.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: .1, response_format: { type: 'json_object' } };
+  let r = post_(I.url + '/chat/completions', h, b, 150); if (r.c === 400) { delete b.response_format; r = post_(I.url + '/chat/completions', h, b, 150); }
+  if (r.c !== 200) { console.error('AI 응답 ' + r.c + ' ' + r.t.slice(0, 300)); fail_(why_(r.c), 'ai'); }
+  let t = ''; try { t = JSON.parse(r.t).choices[0].message.content; } catch (x) {} const o = json_(t); if (!o) fail_(why_(200), 'ai'); BY_ = { kind: 'openai', model: I.model, first: I.model }; return o;
+}
+// 백만 토큰에 드는 달러(입력, 출력). 화면에 어림한 사용료를 보여 줄 때만 쓴다
+const PRICE = { 'claude-opus-5-6': [4, 20], 'claude-sonnet-5-6': [2, 10], 'claude-fable-5-2': [8, 40] };
+function claude_(C, system, user, wait) {
+  const h = { 'x-api-key': C.key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' };
+  const b = { model: C.model, max_tokens: 16000, system: system, messages: [{ role: 'user', content: user }], output_config: { effort: wait > 30 ? 'medium' : 'low' }, fallbacks: 'default' }, w = wait > 30 ? 170 : 90;
+  let r = post_('https://api.anthropic.com/v1/messages', h, b, w); if ((r.c === 429 || r.c >= 500) && left_() > 120) { Utilities.sleep(4000); r = post_('https://api.anthropic.com/v1/messages', h, b, Math.min(w, left_() - 20)); }
+  let o = {}; try { o = JSON.parse(r.t); } catch (x) {}
+  if (r.c !== 200) {
+    const e = String(o.error && o.error.message || ''); console.error('클로드 응답 ' + r.c + ' ' + e.slice(0, 300));
+    fail_(/credit|billing/i.test(e) ? '클로드 API 잔액이 부족합니다. Claude Console에서 충전해 주세요.' : r.c === 401 || r.c === 403 ? '클로드 API 열쇠가 맞지 않습니다. 관리자 메뉴에서 다시 넣어 주세요.' : r.c === 404 ? '클로드 모델 이름을 확인해 주세요.' : r.c === 429 ? '클로드 사용 한도에 걸렸습니다. 조금 뒤 다시 시도해 주세요.' : r.c === 400 ? '클로드가 요청을 받아 주지 않았습니다: ' + e.slice(0, 200) : '클로드가 답하지 않습니다. 잠시 뒤 다시 시도해 주세요.', 'ai');
+  }
+  if (o.stop_reason === 'refusal') fail_('클로드가 이 질문에 답하지 않았습니다. 표현을 바꾸어 다시 물어 주세요.', 'ai');
+  const x = o.stop_reason === 'max_tokens' ? null : json_((o.content || []).filter(p => p.type === 'text').map(p => p.text).join('')), u = o.usage || {}, P = o.model === C.model && PRICE[o.model];
+  const usd = P ? ((u.input_tokens || 0) * P[0] + (u.output_tokens || 0) * P[1]) / 1e6 : null;
+  BY_ = { kind: 'claude', model: o.model || C.model, first: C.model, usd: usd == null ? null : usd + (BY_ && BY_.usd || 0) };
+  if (!x) fail_(why_(200), 'ai'); return x;
+}
+const budget_ = role => claudeFor_(role) ? 100000 : (get_('AI') || {}).kind === 'openai' ? 60000 : 150000;
 
 /* ---------- 문의 ---------- */
 const RULES = `당신은 춘해보건대학교 교직원의 업무를 돕는 규정 검토 담당자다. 아래에 주어진 조문만 근거로 답한다. 기억에 있는 법령이나 일반 상식으로 근거를 만들지 않는다.
@@ -237,22 +279,22 @@ function ask_(q) {
   const past = (Array.isArray(q.past) ? q.past : []).slice(-4).map(t => '질문: ' + String(t.q || '').slice(0, 1500) + '\n답: ' + String(t.a || '').slice(0, 1500)).join('\n\n');
   return { q: s, past: past ? '\n앞선 문답\n' + past + '\n' : '' };
 }
-function plan_(q) {
+function plan_(q, role) {
   const k = 'ask' + now_(), Q = ask_(q);
   locked_(() => { const n = Number(cache_().get(k) || 0); if (n >= limit_()) fail_('오늘 받을 수 있는 문의를 모두 썼습니다. 내일 다시 이용해 주세요.'); cache_().put(k, String(n + 1), 21600); });
   const x = load_(), names = x.docs.filter(d => d.z > d.a && d.s !== '이전판' && d.s !== '폐지').map(d => d.id + ' ' + d.n + ' [' + d.c.slice(3) + ', ' + d.s + ']').join('\n');
-  const p = ai_(PLAN, Q.past + '\n질문: ' + Q.q + '\n\n규정 목록\n' + names + '\n\n다음 JSON 하나만 출력한다: {"docs":["관련이 큰 순서로 규정 번호 3~10개"],"searches":["본문에서 찾을 낱말이나 짧은 구 5~14개"]}');
-  return { docs: list_(p.docs).map(s => (s.match(/R\d+/) || [])[0]).filter(Boolean).slice(0, 10), searches: list_(p.searches).map(s => s.slice(0, 60)).slice(0, 16) };
+  const p = ai_(PLAN, Q.past + '\n질문: ' + Q.q + '\n\n규정 목록\n' + names + '\n\n다음 JSON 하나만 출력한다: {"docs":["관련이 큰 순서로 규정 번호 3~10개"],"searches":["본문에서 찾을 낱말이나 짧은 구 5~14개"]}', role, 20);
+  return { docs: list_(p.docs).map(s => (s.match(/R\d+/) || [])[0]).filter(Boolean).slice(0, 10), searches: list_(p.searches).map(s => s.slice(0, 60)).slice(0, 16), by: BY_ };
 }
-function answer_(q) {
-  const Q = ask_(q), x = load_(true), B = budget_(); let ids = gather_(x, list_(q.searches).map(s => s.slice(0, 60)).slice(0, 16).concat(Q.q), list_(q.docs).slice(0, 10), [], B), T = texts_(ids), raw;
+function answer_(q, role) {
+  const Q = ask_(q), x = load_(true), B = budget_(role); let ids = gather_(x, list_(q.searches).map(s => s.slice(0, 60)).slice(0, 16).concat(Q.q), list_(q.docs).slice(0, 10), [], B), T = texts_(ids), raw;
   for (let round = 0; round < 2; round++) {
-    raw = ai_(RULES, '오늘 날짜: ' + now_() + '\n' + Q.past + '\n질문: ' + Q.q + '\n\n조문 자료' + packet_(x, ids, T) + '\n\n' + SHAPE + (round ? '' : MORE));
+    raw = ai_(RULES, '오늘 날짜: ' + now_() + '\n' + Q.past + '\n질문: ' + Q.q + '\n\n조문 자료' + packet_(x, ids, T) + '\n\n' + SHAPE + (round ? '' : MORE), role, 60);
     const more = !round && raw.need_more, words = more ? list_(more.searches).concat(list_(more.docs)).slice(0, 16) : []; if (!words.length) break;
     const names = list_(more.docs).map(sq_), extra = x.docs.filter(d => NOW[d.s] && names.some(n => n.length > 2 && (d.sn.indexOf(n) >= 0 || d.id.toLowerCase() === n))).map(d => d.id).slice(0, 4);
     const all = gather_(x, words, extra, ids, B / 3), add = all.filter(i => !(i in T)); Object.assign(T, texts_(add)); ids = all;
   }
-  return { n: ids.length, a: settle_(x, raw, ids, T) };
+  return { n: ids.length, a: settle_(x, raw, ids, T), by: BY_ };
 }
 function packet_(x, ids, T) {
   let last = -1, out = '';
