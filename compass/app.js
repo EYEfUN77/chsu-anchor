@@ -11,7 +11,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const list = a => (Array.isArray(a) ? a : a ? [a] : []).map(String).filter(s => s.trim());
 
 const sq = s => String(s ?? '').replace(/\s+/g, '').toLowerCase();
-let role = '', key = sessionStorage.getItem('reg-key') || '', docs = [], built = '', aiOn = false, folder = ''; // role: '' | 'user' | 'admin'. 판단은 서버가 하고 여기 값은 화면을 고르는 데만 쓴다
+let role = '', key = sessionStorage.getItem('reg-key') || '', docs = [], built = '', aiOn = true, folder = ''; // role: '' | 'user' | 'admin'. 판단은 서버가 하고 여기 값은 화면을 고르는 데만 쓴다
 let turns = [], threadId = null, busy = null, focusChunk = null;
 let dev = localStorage.getItem('reg-dev'); if (!dev) { dev = crypto.randomUUID() + '-' + crypto.randomUUID().slice(0, 8); localStorage.setItem('reg-dev', dev); }
 
@@ -25,16 +25,16 @@ async function api(a, q, signal) {
   return r;
 }
 globalThis.api = api;
-function leave() { role = key = folder = ''; docs = []; read.clear(); sessionStorage.removeItem('reg-key'); }
+function leave() { role = key = folder = ''; docs = []; aiOn = true; read.clear(); sessionStorage.removeItem('reg-key'); ready(); drawTurns(); }
 async function enter(r) {
   key = r.key || key; sessionStorage.setItem('reg-key', key);
   const x = await api('docs'), f = r.role === 'admin' ? (await api('state')).folder : '';
-  docs = x.docs; built = x.built; aiOn = x.ai; folder = /^https:\/\//.test(f) ? f : ''; role = r.role; fillCats(); ready(); route();
+  docs = x.docs; built = x.built; aiOn = x.ai; folder = /^https:\/\//.test(f) ? f : ''; role = r.role; fillCats(); ready(); drawTurns(); if (location.hash === '#login') history.replaceState(null, '', '#ask'); route();
 }
 const say = html => { $('load').hidden = false; $('load').innerHTML = html; };
 async function start() {
-  document.body.classList.add('shut');
-  if (!key) return route();
+  document.body.classList.add('guest'); if (key) document.body.classList.add('shut');
+  if (!key) { ready(); route(); try { const h = await api('hello'); if (!role && !key) { aiOn = h.ai; ready(); } } catch {} return; }
   for (const n of ['ask', 'find', 'doc', 'src', 'log', 'data', 'origin', 'admin']) $('v-' + n).hidden = n !== 'ask';
   say('<span class="work">접속을 확인하는 중입니다.</span>');
   try { const h = await api('hello'); if (h.role) return await enter(h); leave(); } catch { leave(); }
@@ -51,7 +51,7 @@ function wire(form, msg, run) {
 /* ---------- 접속 코드 ---------- */
 function drawLogin() {
   if ($('loginform')) { $('load').hidden = false; return; }
-  say(`<form id="loginform"><label for="passcode"><strong>접속 코드</strong></label><p class="sub">관리자에게 받은 코드를 넣으면 규정을 찾고 물을 수 있습니다.</p>
+  say(`<form id="loginform"><label for="passcode"><strong>접속 코드</strong></label><p class="sub">관리자에게 받은 코드를 넣으면 규정 찾기와 문의 기록까지 쓸 수 있습니다. 문의하기와 자료 현황은 코드 없이도 됩니다.</p>
     <div class="row"><input id="passcode" type="password" autocomplete="off" style="max-width:320px"><button class="main">열기</button></div>${showBox('passcode')}<p id="loginmsg" class="sub" role="alert"></p></form>
     <p class="sub" style="margin:0">코드를 잊으셨으면 관리자에게 새 코드를 받으세요. 관리자는 <a href="#admin">관리자 메뉴</a>로 들어오세요.</p>`);
   wire('loginform', 'loginmsg', async () => { const code = $('passcode').value; if (!code) throw Error('코드를 넣어 주세요.'); const r = await api('login', { code, dev }); if (r.need) { location.hash = 'admin'; $('load').innerHTML = ''; route(); drawPin($('adminout'), 'login'); } else { await enter(r); } });
@@ -123,8 +123,8 @@ async function drawAdmin(S, note) {
   const A = S.ai || { kind: 'gemini', model: 'gemini-3.8-flash', url: '', id: '' };
   out.innerHTML = `${note ? `<p class="note" role="status" style="background:var(--okb);color:var(--ok)">${esc(note)}</p>` : ''}
   <div class="card"><h3 style="margin-top:0">원본 보기</h3><p>규정마다 원본을 열려면 <a href="#origin">원본 규정 확인</a>에서 이름으로 찾으세요.</p><div class="row"><a class="btn" href="${esc(folder)}" target="_blank" rel="noopener">구글 드라이브 원본 폴더 열기</a></div></div>
-  <form class="card" id="setcode"><h3 style="margin-top:0">다른 분께 알려 주는 접속 코드</h3><p>${S.user ? `접속 코드를 쓰고 있습니다. ${esc(S.user)}에 정했습니다.` : '접속 코드가 없습니다. 지금은 관리자만 규정을 볼 수 있습니다.'}</p>
-    <p class="sub">코드를 받은 분은 이 주소에서 바로 쓸 수 있습니다. 이 코드로는 관리자 메뉴와 원본 규정 확인이 열리지 않습니다. 코드를 바꾸면 쓰던 분도 새 코드를 넣어야 합니다.</p>
+  <form class="card" id="setcode"><h3 style="margin-top:0">다른 분께 알려 주는 접속 코드</h3><p>${S.user ? `접속 코드를 쓰고 있습니다. ${esc(S.user)}에 정했습니다.` : '접속 코드가 없습니다. 지금은 관리자만 규정 찾기와 문의 기록을 쓸 수 있습니다.'}</p>
+    <p class="sub">규정 찾기와 문의 기록을 여는 코드입니다. 문의하기와 자료 현황은 코드가 없어도 열립니다. 이 코드로는 관리자 메뉴와 원본 규정 확인이 열리지 않습니다. 코드를 바꾸면 쓰던 분도 새 코드를 넣어야 합니다.</p>
     <label for="newpass">새 접속 코드</label><div class="row" style="margin-top:6px"><input id="newpass" type="password" autocomplete="new-password" style="max-width:320px"><button class="main">${S.user ? '코드 바꾸기' : '코드 정하기'}</button>${S.user ? '<button type="button" id="nocode">코드 없애기</button>' : ''}</div>${showBox('newpass')}<p class="sub">6자 이상, 글자와 숫자를 섞어 주세요. 코드는 다시 볼 수 없으니 따로 적어 두세요.</p><p id="setmsg" role="status"></p></form>
   <form class="card" id="setgate"><h3 style="margin-top:0">관리자 접속 코드</h3><p>관리자 메뉴와 원본 규정 확인을 여는 코드입니다. ${esc(S.admin)}에 정했습니다. 메일로 확인한 기기 ${S.dev}대에서 쓰고 있습니다.</p>
     <label for="newgate">새 관리자 접속 코드</label><div class="row" style="margin-top:6px"><input id="newgate" type="password" autocomplete="new-password" style="max-width:320px"><button class="main">코드 바꾸기</button>${S.dev > 1 ? '<button type="button" id="others">다른 기기 모두 끊기</button>' : ''}</div>${showBox('newgate')}<p id="setgatemsg" role="status"></p></form>
@@ -139,18 +139,18 @@ async function drawAdmin(S, note) {
     <p class="sub">접속 코드로 들어온 다른 분에게는 쓰이지 않습니다. 쓴 만큼 요금이 나오며, 답변마다 어림한 사용료를 보여 줍니다.</p>
     <div class="fields"><label>모델 이름<input id="clmodel" value="${esc(S.claude?.model || 'claude-opus-5-6')}" autocomplete="off"></label><label>클로드 열쇠(API 키)<input id="clkey" type="password" autocomplete="off" placeholder="${S.claude ? '저장되어 있습니다. 바꿀 때만 넣으세요' : 'sk-ant-로 시작합니다'}"></label></div>
     <div class="row" style="margin-top:10px"><button class="main">저장하고 연결 확인</button>${S.claude ? '<button type="button" id="noclaude">클로드 연결 끊기</button>' : ''}</div><p id="clmsg" role="status"></p></form>
-  <form class="card" id="setlimit"><h3 style="margin-top:0">하루 문의 수</h3><p>오늘 ${S.used}건을 썼습니다. 사용료가 갑자기 늘지 않도록 하루에 받을 문의 수를 정합니다.</p><div class="row"><input id="limit" type="number" min="0" max="5000" value="${S.limit}" aria-label="하루 문의 수" style="max-width:140px"><button class="main">저장</button></div><p id="limitmsg" role="status"></p></form>`;
+  <form class="card" id="setlimit"><h3 style="margin-top:0">하루 문의 수</h3><p>오늘 로그인한 분이 ${S.used}건, 로그인하지 않은 분이 ${S.guestUsed}건을 썼습니다. 따로 세므로 한쪽을 다 써도 다른 쪽은 계속 쓸 수 있습니다.</p><div class="fields"><label>로그인한 분<input id="limit" type="number" min="0" max="5000" value="${S.limit}"></label><label>로그인하지 않은 분<input id="glimit" type="number" min="0" max="5000" value="${S.guest}"></label></div><p class="sub" style="margin-top:10px">로그인하지 않은 분을 0으로 하면 로그인해야만 물을 수 있습니다.</p><div class="row"><button class="main">저장</button></div><p id="limitmsg" role="status"></p></form>`;
   const kind = () => { const lab = $('aikind').value === 'openai'; for (const l of out.querySelectorAll('[data-lab]')) l.hidden = !lab; };
   $('aikind').value = A.kind; kind(); $('aikind').onchange = () => { kind(); $('aimodel').value = $('aikind').value === A.kind ? A.model : $('aikind').value === 'gemini' ? 'gemini-3.8-flash' : ''; };
   wire('setcode', 'setmsg', async () => drawAdmin(await api('setUser', { code: $('newpass').value }), '접속 코드를 저장했습니다.'));
   wire('setgate', 'setgatemsg', async () => drawAdmin(await api('setAdmin', { code: $('newgate').value }), '관리자 접속 코드를 바꾸었습니다.'));
-  wire('setlimit', 'limitmsg', async () => drawAdmin(await api('setLimit', { n: $('limit').value }), '하루 문의 수를 저장했습니다.'));
+  wire('setlimit', 'limitmsg', async () => drawAdmin(await api('setLimit', { n: $('limit').value, g: $('glimit').value }), '하루 문의 수를 저장했습니다.'));
   wire('setai', 'aimsg', async () => { const s = await api('setAi', { kind: $('aikind').value, model: $('aimodel').value, url: $('aiurl').value, token: $('aikey').value, id: $('aiid').value, secret: $('aisecret').value }); aiOn = true; ready(); $('aimsg').textContent = '저장했습니다. 연결을 확인하는 중입니다.'; const t = await api('testAi'); drawAdmin(s, `AI를 연결했습니다. 시험 답변까지 ${(t.ms / 1000).toFixed(1)}초 걸렸습니다.${t.by.model !== t.by.first ? ` ${t.by.first} 모델이 붐벼 ${t.by.model} 모델이 답했습니다.` : ''}`); });
   wire('setclaude', 'clmsg', async () => { const s = await api('setClaude', { model: $('clmodel').value, token: $('clkey').value }); aiOn = true; ready(); $('clmsg').textContent = '저장했습니다. 연결을 확인하는 중입니다.'; const t = await api('testAi', { who: 'claude' }); drawAdmin(s, `클로드를 연결했습니다. 시험 답변까지 ${(t.ms / 1000).toFixed(1)}초 걸렸습니다.`); });
   const twice = (id, run) => { if ($(id)) $(id).onclick = async e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = '한 번 더 눌러 주세요'; return; } try { await run(); } catch (x) { $('setmsg').textContent = x.message; } }; };
   twice('noclaude', async () => drawAdmin(await api('setClaude', { off: 1 }), '클로드 연결을 끊었습니다.')); twice('nocode', async () => drawAdmin(await api('setUser', { off: 1 }), '접속 코드를 없앴습니다.')); twice('others', async () => drawAdmin(await api('forget', { dev }), '다른 기기의 접속을 끊었습니다.'));
 }
-function ready() { $('go').disabled = !role || !aiOn || !!busy; $('noai').hidden = !role || aiOn; }
+function ready() { $('go').disabled = !aiOn || !!busy; $('noai').hidden = aiOn; }
 
 /* ---------- 문의 ---------- */
 const past = () => turns.filter(t => t.a).slice(-4).map(t => ({ q: t.q, a: `[${t.a.verdict}] ${t.a.summary}\n근거: ${t.a.basis.map(b => `${b.doc} ${b.label}`).join('; ')}` }));
@@ -160,9 +160,9 @@ async function ask(q) {
   try {
     const p = await api('plan', { q, past: before }, stop.signal);
     turn.stage = '조문을 읽고 답을 쓰고 있습니다. 1~2분 걸릴 수 있습니다.'; drawTurns();
-    const r = await api('answer', { q, past: before, docs: p.docs, searches: p.searches }, stop.signal); turn.a = r.a;
+    const r = await api('answer', { q, past: before, docs: p.docs, searches: p.searches, t: p.t }, stop.signal); turn.a = r.a;
     if (r.by) turn.by = { ...r.by, usd: r.by.usd == null ? null : r.by.usd + (p.by?.usd || 0) };
-    delete turn.stage; saveThread();
+    delete turn.stage; if (role) saveThread();
   } catch (e) { delete turn.stage; turn.err = stop.signal.aborted ? '확인을 멈췄습니다.' : e.message; }
   busy = null; drawTurns(); ready();
 }
@@ -173,7 +173,7 @@ function answerHTML(a) {
   ${a.notes.map(n => `<p class="note">${esc(n)}</p>`).join('')}
   ${a.basis.length ? `<h3>근거</h3>${a.basis.map(b => `<div class="basis"><b>${esc(b.doc)}</b>${b.label ? `${esc(b.label)} ` : ''}
     <span class="row" style="margin-top:4px">${b.state ? tag(b.state) : ''}${b.ok ? '<span class="tag ok">원문 일치</span>' : '<span class="tag no">원문과 다름, 확인 필요</span>'}${b.ocr ? '<span class="tag mid">스캔 문서, 숫자 확인</span>' : ''}${b.date ? `<span class="sub">기준일 ${esc(b.date)}</span>` : ''}</span>
-    <blockquote>${esc(b.quote)}</blockquote><p>${esc(b.point)}</p>${b.docId ? `<button type="button" class="link" data-doc="${esc(b.docId)}" data-chunk="${esc(b.chunk)}">조문 전체 보기</button>` : ''}</div>`).join('')}` : ''}
+    <blockquote>${esc(b.quote)}</blockquote><p>${esc(b.point)}</p>${b.docId ? `<button type="button" class="link" data-doc="${esc(b.docId)}" data-chunk="${esc(b.chunk)}">조문 전체 보기${role ? '' : ' (접속 코드 필요)'}</button>` : ''}</div>`).join('')}` : ''}
   ${block('절차', a.steps, 'ol')}${block('필요한 증빙', a.documents)}${block('주의할 점', a.cautions)}${block('다른 방법', a.alternatives)}${block('더 알려 주시면 정확해집니다', a.ask)}
   ${a.department ? `<h3>문의할 곳</h3><p>${esc(a.department)}</p>` : ''}`;
 }
@@ -197,7 +197,7 @@ $('turns').addEventListener('click', async e => {
 });
 $('askform').addEventListener('submit', e => {
   e.preventDefault(); const q = $('question').value.trim();
-  if (!q || !role || busy) return;
+  if (!q || !aiOn || busy) return;
   const pii = /\d{6}\s*-\s*[1-8]\d{6}/.test(q) ? '주민등록번호' : /01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/.test(q) ? '휴대전화 번호' : /[\w.+-]+@[\w-]+\.\w/.test(q) ? '이메일 주소' : '';
   $('piimsg').hidden = !pii; if (pii) { $('piimsg').textContent = `${pii}로 보이는 내용이 있어 보내지 않았습니다. 지우고 다시 눌러 주세요.`; return; }
   $('question').value = ''; $('question').dispatchEvent(new Event('input', { bubbles: true })); ask(q);
@@ -284,26 +284,33 @@ $('logout').onclick = e => {
 };
 
 /* ---------- 자료 현황 ---------- */
-function drawData() {
-  const bars = (key, name) => { const m = {}; for (const d of docs) m[d[key]] = (m[d[key]] || 0) + 1; const e = Object.entries(m).sort((a, b) => key === 'c' ? a[0].localeCompare(b[0]) : b[1] - a[1]), x = Math.max(...e.map(v => v[1])); return e.map(([k, n]) => `<div class="bar"><span>${esc(name(k))}</span><i style="width:${n / x * 100}%"></i><span>${n}</span></div>`).join(''); };
-  const ocr = docs.filter(d => d.ocr), none = docs.filter(d => !d.z);
-  $('dataout').innerHTML = `<p class="sub">${esc(built)}에 모은 규정 ${docs.length}건입니다. 그 뒤 바뀐 규정은 들어 있지 않습니다.</p>
-  <div class="duo"><div class="card"><h3 style="margin-top:0">상태</h3>${bars('s', k => k)}<p class="sub" style="margin-top:12px">현행은 그룹웨어 게시본처럼 근거가 있는 것만 표시했습니다. 확인 필요는 시행 여부를 확인하지 못한 자료입니다.</p></div>
-  <div class="card"><h3 style="margin-top:0">분류</h3>${bars('c', k => k.slice(3))}</div></div>
+let info = null;
+async function drawData() {
+  const out = $('dataout');
+  if (!info) {
+    out.innerHTML = '<p class="card"><span class="work">자료 현황을 불러오는 중입니다.</span></p>';
+    try { info = await api('info'); } catch (e) { out.innerHTML = `<p class="card">${esc(e.message)}</p>`; return; }
+  }
+  const bars = (m, name, byName) => { const e = Object.entries(m).sort((a, b) => byName ? a[0].localeCompare(b[0]) : b[1] - a[1]), x = Math.max(...e.map(v => v[1])); return e.map(([k, n]) => `<div class="bar"><span>${esc(name(k))}</span><i style="width:${n / x * 100}%"></i><span>${n}</span></div>`).join(''); };
+  out.innerHTML = `<p class="sub">${esc(info.built)}에 모은 규정 ${info.n}건입니다. 그 뒤 바뀐 규정은 들어 있지 않습니다.</p>
+  <div class="duo"><div class="card"><h3 style="margin-top:0">상태</h3>${bars(info.s, k => k)}<p class="sub" style="margin-top:12px">현행은 그룹웨어 게시본처럼 근거가 있는 것만 표시했습니다. 확인 필요는 시행 여부를 확인하지 못한 자료입니다.</p></div>
+  <div class="card"><h3 style="margin-top:0">분류</h3>${bars(info.c, k => k.slice(3), true)}</div></div>
   <div class="card"><h3 style="margin-top:0">알아 두실 점</h3><ul>
   <li>앵커사업 운영규정 확정본은 찾지 못했습니다.</li>
-  <li>스캔 문서라 글자가 틀릴 수 있는 자료 ${ocr.length}건: ${ocr.map(d => esc(d.n)).join(', ')}</li>
-  ${none.length ? `<li>본문을 글자로 옮기지 못한 자료: ${none.map(d => esc(d.n)).join(', ')}</li>` : ''}<li>주민등록번호, 휴대전화 번호, 이메일, 계좌번호는 가렸습니다.</li></ul></div>`;
+  <li>스캔 문서라 글자가 틀릴 수 있는 자료 ${info.ocr.length}건: ${info.ocr.map(esc).join(', ')}</li>
+  ${info.none.length ? `<li>본문을 글자로 옮기지 못한 자료: ${info.none.map(esc).join(', ')}</li>` : ''}<li>주민등록번호, 휴대전화 번호, 이메일, 계좌번호는 가렸습니다.</li></ul></div>`;
 }
 
 /* ---------- 화면 전환 ---------- */
 function route() {
   const h = location.hash.slice(1) || 'ask', doc = h.match(/^doc-(R\d+)$/), src = h.match(/^src-(R\d+)$/), v = doc ? 'doc' : src ? 'src' : ['ask', 'find', 'log', 'data', 'origin', 'admin'].includes(h) ? h : 'ask';
   if (v !== 'src') { Viewer.stop(); $('srcout').innerHTML = ''; }
+  // 문의하기와 자료 현황은 누구나 연다. 나머지는 서버도 코드 없이는 답하지 않는다
+  const login = h === 'login' && !role, shut = !role && (login || !['ask', 'data'].includes(v));
   for (const n of ['ask', 'find', 'doc', 'src', 'log', 'data', 'origin', 'admin']) $('v-' + n).hidden = n !== v;
-  for (const a of document.querySelectorAll('nav a')) a.getAttribute('href') === '#' + (doc ? 'find' : src ? 'origin' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  document.body.classList.toggle('shut', !role);
-  if (!role && !['origin', 'admin', 'src'].includes(v)) { drawLogin(); scrollTo(0, 0); return; }
+  for (const a of document.querySelectorAll('nav a')) a.getAttribute('href') === '#' + (login ? 'login' : doc ? 'find' : src ? 'origin' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  document.body.classList.toggle('shut', shut); document.body.classList.toggle('guest', !role);
+  if (shut && !['origin', 'admin', 'src'].includes(v)) { drawLogin(); scrollTo(0, 0); return; }
   $('load').hidden = true;
   if (v === 'find') find(); else if (v === 'doc') drawDoc(doc[1]); else if (v === 'src') drawSource(src[1]); else if (v === 'log') drawLog(); else if (v === 'data') drawData(); else if (v === 'origin') drawOrigin(); else if (v === 'admin') drawAdmin();
   if (v !== 'doc') { focusChunk = null; scrollTo(0, 0); }

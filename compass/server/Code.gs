@@ -1,12 +1,14 @@
 /**
  * 규정나침반 서버 (Google Apps Script)
+ * 문의와 자료 현황은 누구나, 규정 찾기와 전문은 접속 코드가 있는 분, 원본과 설정은 관리자만 쓴다.
  * 하는 일: 접속 코드 확인, 규정 검색, AI 판정, 원본 전달. 규정 자료와 비밀 값은 모두 이쪽에만 있다.
  * 처음 한 번 setup()을 실행하고, 웹 앱으로 배포한다(실행 계정 = 나, 액세스 권한 = 모든 사용자).
  */
 const DATA_FOLDER = '규정나침반 서버 자료';  // 드라이브에 있는 검색 자료 폴더 이름
 const MAIL_TO = '';                          // 확인 번호를 받을 관리자 메일. 설치본에만 적는다
 const PART = 6 * 1024 * 1024;                // 원본을 나누어 보내는 크기
-const DAY_LIMIT = 200;                       // 하루에 받을 문의 수(관리자 화면에서 바꿀 수 있음)
+const DAY_LIMIT = 200;                       // 코드로 들어온 분이 하루에 할 수 있는 문의 수(관리자 화면에서 바꿀 수 있음)
+const GUEST_LIMIT = 50, GUEST_MINUTE = 5;    // 코드 없이 하는 문의: 하루에 받을 수(관리자 화면에서 바꿀 수 있음), 1분에 받을 수
 
 function setup() {
   const p = PropertiesService.getScriptProperties();
@@ -21,8 +23,9 @@ function setup() {
 }
 
 /* ---------- 요청 받기 ---------- */
-const OPEN = { hello: hello_, login: login_, verify: verify_, forgot: forgot_, reset: reset_ };
-const USER = { docs: docs_, find: find_, doc: doc_, plan: plan_, answer: answer_, out: out_ };
+const OPEN = { hello: hello_, login: login_, verify: verify_, forgot: forgot_, reset: reset_, info: info_ };
+const ASK = { plan: plan_, answer: answer_ }; // 코드가 없어도 물을 수 있다. 이때 role은 빈 값이다
+const USER = { docs: docs_, find: find_, doc: doc_, out: out_ };
 const ADMIN = { origin: origin_, part: part_, state: state_, setUser: setUser_, setAdmin: setAdmin_, setAi: setAi_, testAi: testAi_, setClaude: setClaude_, setLimit: setLimit_, forget: forget_ };
 const has_ = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function doGet() { return send_({ ok: 1, name: 'regulation' }); }
@@ -34,6 +37,8 @@ function handle_(q) {
     const a = String(q && q.a || '');
     if (has_(OPEN, a)) return Object.assign({ ok: 1 }, OPEN[a](q));
     const role = who_(q.key);
+    // 접속이 끝난 열쇠를 가진 분은 모르는 사이 코드 없는 문의로 바뀌지 않도록 먼저 알린다
+    if (has_(ASK, a)) { if (q.key && !role) fail_('접속 시간이 끝났습니다. 다시 로그인하거나, 코드 없이 물으려면 다시 시도를 눌러 주세요.', 'login'); return Object.assign({ ok: 1 }, ASK[a](q, role)); }
     if (has_(USER, a)) { if (!role) fail_('접속 시간이 끝났습니다. 접속 코드를 다시 넣어 주세요.', 'login'); return Object.assign({ ok: 1 }, USER[a](q, role)); }
     if (has_(ADMIN, a)) { if (role !== 'admin') fail_('관리자만 할 수 있습니다.', 'admin'); return Object.assign({ ok: 1 }, ADMIN[a](q)); }
     fail_('알 수 없는 요청입니다.');
@@ -64,7 +69,7 @@ function who_(key) {
   const v = key && cache_().get('ses' + mac_(key)); if (!v) return ''; const i = v.indexOf(':'), role = v.slice(0, i), S = get_(role === 'admin' ? 'ADMIN' : 'USER');
   return S && String(S.gen) === v.slice(i + 1) ? role : '';
 }
-function hello_(q) { return { role: who_(q.key), admin: !!get_('ADMIN'), user: !!get_('USER') }; }
+function hello_(q) { return { role: who_(q.key), admin: !!get_('ADMIN'), user: !!get_('USER'), ai: !!get_('AI') && guest_() > 0 }; }
 function login_(q) {
   return locked_(() => {
     const d = dev_(q), bad = tries_(d), code = String(q.code || '').slice(0, 100), A = get_('ADMIN'), U = get_('USER');
@@ -97,13 +102,14 @@ function out_(q) { cache_().remove('ses' + mac_(q.key)); return {}; }
 /* ---------- 관리자 설정 ---------- */
 function state_() {
   const A = get_('ADMIN'), U = get_('USER'), I = get_('AI');
-  return { admin: A.date, dev: (A.dev || []).length, user: U ? U.date : '', ai: I ? { kind: I.kind, model: I.model, url: I.url || '', id: I.id || '', key: !!I.key, date: I.date } : null, claude: get_('CLAUDE') ? { model: get_('CLAUDE').model, date: get_('CLAUDE').date } : null, limit: limit_(), used: Number(cache_().get('ask' + now_()) || 0), folder: links_().folder };
+  return { admin: A.date, dev: (A.dev || []).length, user: U ? U.date : '', ai: I ? { kind: I.kind, model: I.model, url: I.url || '', id: I.id || '', key: !!I.key, date: I.date } : null, claude: get_('CLAUDE') ? { model: get_('CLAUDE').model, date: get_('CLAUDE').date } : null, limit: limit_(), used: Number(cache_().get('ask' + now_()) || 0), guest: guest_(), guestUsed: Number(cache_().get('askg' + now_()) || 0), folder: links_().folder };
 }
 function setUser_(q) { return locked_(() => { if (q.off) { props_().deleteProperty('USER'); return state_(); } checkCode_(q.code); if (seal_('admin', q.code) === get_('ADMIN').h) fail_('관리자 접속 코드와 같습니다. 다른 코드로 정해 주세요.'); put_('USER', { h: seal_('user', q.code), gen: Date.now(), date: now_() }); return state_(); }); }
 function setAdmin_(q) { return locked_(() => { checkCode_(q.code); const U = get_('USER'), A = get_('ADMIN'); if (U && seal_('user', q.code) === U.h) fail_('다른 분께 알려 주는 접속 코드와 같습니다. 다른 코드로 정해 주세요.'); put_('ADMIN', { h: seal_('admin', q.code), gen: Date.now(), date: now_(), dev: A.dev }); return Object.assign(state_(), open_('admin')); }); }
 function forget_(q) { return locked_(() => { const A = get_('ADMIN'); A.dev = [dev_(q)]; A.gen = Date.now(); put_('ADMIN', A); return Object.assign(state_(), open_('admin')); }); }
 const limit_ = () => Number(props_().getProperty('LIMIT') || DAY_LIMIT);
-function setLimit_(q) { const n = Math.floor(Number(q.n)); if (!(n >= 0 && n <= 5000)) fail_('0에서 5000 사이로 적어 주세요.'); props_().setProperty('LIMIT', String(n)); return state_(); }
+const guest_ = () => Number(props_().getProperty('GUEST') || GUEST_LIMIT);
+function setLimit_(q) { const v = [q.n, q.g].map(x => Math.floor(Number(x))); if (!v.every(n => n >= 0 && n <= 5000)) fail_('0에서 5000 사이로 적어 주세요.'); props_().setProperty('LIMIT', String(v[0])); props_().setProperty('GUEST', String(v[1])); return state_(); }
 function setAi_(q) {
   const old = get_('AI') || {}, kind = q.kind === 'openai' ? 'openai' : 'gemini', same = old.kind === kind && (kind === 'gemini' || old.url === String(q.url || '').trim().replace(/\/+$/, ''));
   const I = { kind: kind, model: String(q.model || '').trim().slice(0, 100), key: String(q.token || '').trim() || (same ? old.key : '') || '', date: now_() };
@@ -158,6 +164,11 @@ function texts_(ids) {
 }
 const pub_ = d => ({ id: d.id, n: d.n, org: d.org, k: d.k, c: d.c, s: d.s, d: d.d, db: d.db, ocr: d.ocr, m: d.m, z: d.z - d.a });
 function docs_(q, role) { const x = load_(); return { built: x.built, docs: x.docs.map(pub_), ai: !!(get_('AI') || role === 'admin' && get_('CLAUDE')) }; }
+// 자료 현황. 코드가 없어도 보므로 건수와 안내에 필요한 이름만 보낸다
+function info_() {
+  const x = load_(), c = k => x.docs.reduce((m, d) => { m[d[k]] = (m[d[k]] || 0) + 1; return m; }, {});
+  return { built: x.built, n: x.docs.length, s: c('s'), c: c('c'), ocr: x.docs.filter(d => d.ocr).map(d => d.n), none: x.docs.filter(d => d.z === d.a).map(d => d.n) };
+}
 function doc_(q) { const x = load_(), d = x.docs.filter(y => y.id === q.id)[0]; if (!d) fail_('없는 규정입니다.'); const ids = []; for (let i = d.a; i < d.z; i++) ids.push(i); const t = texts_(ids); return { chunks: ids.map(i => ({ i: i, label: x.labels[i], text: t[i] })) }; }
 const NOW = { '현행': 1, '확인 필요': 1 };
 function find_(q) {
@@ -279,20 +290,38 @@ function ask_(q) {
   const past = (Array.isArray(q.past) ? q.past : []).slice(-4).map(t => '질문: ' + String(t.q || '').slice(0, 1500) + '\n답: ' + String(t.a || '').slice(0, 1500)).join('\n\n');
   return { q: s, past: past ? '\n앞선 문답\n' + past + '\n' : '' };
 }
+// 확정 전 자료는 코드가 있는 분에게만 쓴다
+const may_ = role => d => !!role || d.s !== '안·초안' && d.s !== '개정·제정 예고';
+function count_(role) {
+  const c = cache_(), k = (role ? 'ask' : 'askg') + now_(), m = 'askm' + now_('HHmm');
+  locked_(() => {
+    const n = Number(c.get(k) || 0), per = Number(c.get(m) || 0);
+    if (role) { if (n >= limit_()) fail_('오늘 받을 수 있는 문의를 모두 썼습니다. 내일 다시 이용해 주세요.'); }
+    else {
+      if (!guest_()) fail_('지금은 로그인해야 문의할 수 있습니다.');
+      if (n >= guest_()) fail_('오늘 로그인하지 않고 할 수 있는 문의를 모두 썼습니다. 접속 코드가 있으면 로그인해서 이어서 물을 수 있습니다.');
+      if (per >= GUEST_MINUTE) fail_('문의가 몰려 있습니다. 1분 뒤 다시 시도해 주세요.'); c.put(m, String(per + 1), 120);
+    }
+    c.put(k, String(n + 1), 21600);
+  });
+}
 function plan_(q, role) {
-  const k = 'ask' + now_(), Q = ask_(q);
-  locked_(() => { const n = Number(cache_().get(k) || 0); if (n >= limit_()) fail_('오늘 받을 수 있는 문의를 모두 썼습니다. 내일 다시 이용해 주세요.'); cache_().put(k, String(n + 1), 21600); });
-  const x = load_(), names = x.docs.filter(d => d.z > d.a && d.s !== '이전판' && d.s !== '폐지').map(d => d.id + ' ' + d.n + ' [' + d.c.slice(3) + ', ' + d.s + ']').join('\n');
+  const Q = ask_(q); count_(role);
+  const x = load_(), may = may_(role), names = x.docs.filter(d => d.z > d.a && d.s !== '이전판' && d.s !== '폐지' && may(d)).map(d => d.id + ' ' + d.n + ' [' + d.c.slice(3) + ', ' + d.s + ']').join('\n');
   const p = ai_(PLAN, Q.past + '\n질문: ' + Q.q + '\n\n규정 목록\n' + names + '\n\n다음 JSON 하나만 출력한다: {"docs":["관련이 큰 순서로 규정 번호 3~10개"],"searches":["본문에서 찾을 낱말이나 짧은 구 5~14개"]}', role, 20);
-  return { docs: list_(p.docs).map(s => (s.match(/R\d+/) || [])[0]).filter(Boolean).slice(0, 10), searches: list_(p.searches).map(s => s.slice(0, 60)).slice(0, 16), by: BY_ };
+  const r = { docs: list_(p.docs).map(s => (s.match(/R\d+/) || [])[0]).filter(Boolean).slice(0, 10), searches: list_(p.searches).map(s => s.slice(0, 60)).slice(0, 16) };
+  if (role) return Object.assign(r, { by: BY_ });
+  // 코드 없는 문의는 고른 내용을 서버에 두고 한 번만 쓰는 표를 준다. 횟수를 세지 않고 답만 받거나 규정을 골라 꺼내지 못한다
+  const t = rand_(); cache_().put('tk' + t, JSON.stringify(Object.assign(r, { q: Q.q })), 900); return { t: t, by: BY_ };
 }
 function answer_(q, role) {
-  const Q = ask_(q), x = load_(true), B = budget_(role); let ids = gather_(x, list_(q.searches).map(s => s.slice(0, 60)).slice(0, 16).concat(Q.q), list_(q.docs).slice(0, 10), [], B), T = texts_(ids), raw;
+  if (!role) { const k = 'tk' + String(q.t || '').slice(0, 80), v = locked_(() => { const s = cache_().get(k); cache_().remove(k); return s; }); if (!v) fail_('문의를 처음부터 다시 해 주세요.'); q = Object.assign(JSON.parse(v), { past: q.past }); }
+  const may = may_(role), Q = ask_(q), x = load_(true), B = budget_(role); let ids = gather_(x, list_(q.searches).map(s => s.slice(0, 60)).slice(0, 16).concat(Q.q), list_(q.docs).slice(0, 10), [], B, may), T = texts_(ids), raw;
   for (let round = 0; round < 2; round++) {
     raw = ai_(RULES, '오늘 날짜: ' + now_() + '\n' + Q.past + '\n질문: ' + Q.q + '\n\n조문 자료' + packet_(x, ids, T) + '\n\n' + SHAPE + (round ? '' : MORE), role, 60);
     const more = !round && raw.need_more, words = more ? list_(more.searches).concat(list_(more.docs)).slice(0, 16) : []; if (!words.length) break;
-    const names = list_(more.docs).map(sq_), extra = x.docs.filter(d => NOW[d.s] && names.some(n => n.length > 2 && (d.sn.indexOf(n) >= 0 || d.id.toLowerCase() === n))).map(d => d.id).slice(0, 4);
-    const all = gather_(x, words, extra, ids, B / 3), add = all.filter(i => !(i in T)); Object.assign(T, texts_(add)); ids = all;
+    const names = list_(more.docs).map(sq_), extra = x.docs.filter(d => NOW[d.s] && may(d) && names.some(n => n.length > 2 && (d.sn.indexOf(n) >= 0 || d.id.toLowerCase() === n))).map(d => d.id).slice(0, 4);
+    const all = gather_(x, words, extra, ids, B / 3, may), add = all.filter(i => !(i in T)); Object.assign(T, texts_(add)); ids = all;
   }
   return { n: ids.length, a: settle_(x, raw, ids, T), by: BY_ };
 }
@@ -354,10 +383,10 @@ function search_(x, input, o) {
   return out;
 }
 // AI에게 보일 조문을 고른다. 고른 규정에서 먼저, 이어서 전체에서 담는다
-function gather_(x, words, docIds, have, budget) {
+function gather_(x, words, docIds, have, budget, may) {
   const picked = new Set(have), floor = budget * .35; let left = budget;
   const put = i => { if (picked.has(i)) return; const n = x.off[i + 1] - x.off[i] + 160; if (n > left) return; picked.add(i); left -= n; };
-  docIds.forEach(id => { const d = x.docs.filter(y => y.id === id)[0]; if (!d) return; let ids = []; if (x.off[d.z] - x.off[d.a] < 15000) for (let i = d.a; i < d.z; i++) ids.push(i); else ids = search_(x, words, { filter: y => y.id === id, limit: 7, perDoc: 7 }); ids.forEach(i => { if (left > floor) put(i); }); });
-  search_(x, words, { boost: docIds, limit: 45, perDoc: 5 }).forEach(put);
+  docIds.forEach(id => { const d = x.docs.filter(y => y.id === id && may(y))[0]; if (!d) return; let ids = []; if (x.off[d.z] - x.off[d.a] < 15000) for (let i = d.a; i < d.z; i++) ids.push(i); else ids = search_(x, words, { filter: y => y.id === id, limit: 7, perDoc: 7 }); ids.forEach(i => { if (left > floor) put(i); }); });
+  search_(x, words, { filter: may, boost: docIds, limit: 45, perDoc: 5 }).forEach(put);
   return Array.from(picked).sort((a, b) => a - b);
 }
