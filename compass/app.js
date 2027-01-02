@@ -96,7 +96,7 @@ async function drawSource(id) {
 }
 function drawOrigin() {
   const out = $('originout'); if (role !== 'admin') return drawGate(out);
-  out.innerHTML = `<div class="card"><div class="row"><a class="btn" href="${esc(folder)}" target="_blank" rel="noopener">구글 드라이브 원본 폴더 열기</a><button type="button" data-relock>나가기</button></div>
+  out.innerHTML = `<div class="card"><div class="row"><a class="btn" href="${esc(folder)}" target="_blank" rel="noopener">구글 드라이브 원본 폴더 열기</a></div>
     <label for="originq" style="display:block;margin-top:16px">규정 이름으로 찾기</label><input id="originq" type="search" style="margin-top:6px"></div><p class="sub" id="origincount" role="status"></p><div id="originlist"></div>`;
   const list = () => {
     const q = sq($('originq').value), hit = docs.filter(d => !q || sq(d.n).includes(q));
@@ -105,7 +105,15 @@ function drawOrigin() {
   };
   $('originq').oninput = list; list();
 }
-document.addEventListener('click', async e => { if (e.target.closest?.('[data-relock]')) { try { await api('out'); } catch {} leave(); $('load').innerHTML = ''; turns = []; threadId = null; drawTurns(); route(); } });
+// 로그아웃: 서버의 접속을 끊고 화면을 새로 열어 답변, 원본, 쓰던 글을 모두 지운다. 서버가 늦어도 3초 뒤에는 나간다
+document.addEventListener('click', async e => {
+  if (e.target.id !== 'signout') return;
+  e.target.disabled = true; e.target.textContent = '나가는 중';
+  const gone = api('out', {}).catch(() => {}); sessionStorage.removeItem('reg-key');
+  await Promise.race([gone, new Promise(r => setTimeout(r, 3000))]);
+  sessionStorage.removeItem('reg-key'); document.querySelectorAll('input,textarea').forEach(x => { x.value = ''; });
+  history.replaceState(null, '', location.pathname); location.reload();
+});
 
 /* ---------- 관리자 메뉴 ---------- */
 async function drawAdmin(S, note) {
@@ -114,7 +122,7 @@ async function drawAdmin(S, note) {
   if (S.key) { key = S.key; sessionStorage.setItem('reg-key', key); } aiOn = !!(S.ai || S.claude); ready();
   const A = S.ai || { kind: 'gemini', model: 'gemini-3.8-flash', url: '', id: '' };
   out.innerHTML = `${note ? `<p class="note" role="status" style="background:var(--okb);color:var(--ok)">${esc(note)}</p>` : ''}
-  <div class="card"><h3 style="margin-top:0">원본 보기</h3><p>규정마다 원본을 열려면 <a href="#origin">원본 규정 확인</a>에서 이름으로 찾으세요.</p><div class="row"><a class="btn" href="${esc(folder)}" target="_blank" rel="noopener">구글 드라이브 원본 폴더 열기</a><button type="button" data-relock>나가기</button></div></div>
+  <div class="card"><h3 style="margin-top:0">원본 보기</h3><p>규정마다 원본을 열려면 <a href="#origin">원본 규정 확인</a>에서 이름으로 찾으세요.</p><div class="row"><a class="btn" href="${esc(folder)}" target="_blank" rel="noopener">구글 드라이브 원본 폴더 열기</a></div></div>
   <form class="card" id="setcode"><h3 style="margin-top:0">다른 분께 알려 주는 접속 코드</h3><p>${S.user ? `접속 코드를 쓰고 있습니다. ${esc(S.user)}에 정했습니다.` : '접속 코드가 없습니다. 지금은 관리자만 규정을 볼 수 있습니다.'}</p>
     <p class="sub">코드를 받은 분은 이 주소에서 바로 쓸 수 있습니다. 이 코드로는 관리자 메뉴와 원본 규정 확인이 열리지 않습니다. 코드를 바꾸면 쓰던 분도 새 코드를 넣어야 합니다.</p>
     <label for="newpass">새 접속 코드</label><div class="row" style="margin-top:6px"><input id="newpass" type="password" autocomplete="new-password" style="max-width:320px"><button class="main">${S.user ? '코드 바꾸기' : '코드 정하기'}</button>${S.user ? '<button type="button" id="nocode">코드 없애기</button>' : ''}</div>${showBox('newpass')}<p class="sub">6자 이상, 글자와 숫자를 섞어 주세요. 코드는 다시 볼 수 없으니 따로 적어 두세요.</p><p id="setmsg" role="status"></p></form>
