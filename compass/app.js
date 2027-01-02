@@ -18,9 +18,9 @@ let dev = localStorage.getItem('reg-dev'); if (!dev) { dev = crypto.randomUUID()
 /* ---------- 서버와 주고받기 ---------- */
 async function api(a, q, signal) {
   if (!API_URL) throw Error('서버가 아직 연결되지 않았습니다.');
-  let r;
-  try { r = await (await fetch(API_URL, { method: 'POST', body: JSON.stringify({ ...q, a, key }), signal, credentials: 'omit' })).json(); }
-  catch (e) { if (signal?.aborted) throw e; throw Error('서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
+  let r; const limit = AbortSignal.timeout(a === 'answer' ? 375000 : a === 'plan' || a === 'testAi' ? 220000 : 120000);
+  try { r = await (await fetch(API_URL, { method: 'POST', body: JSON.stringify({ ...q, a, key }), signal: signal ? AbortSignal.any([signal, limit]) : limit, credentials: 'omit' })).json(); }
+  catch (e) { if (signal?.aborted) throw e; if (limit.aborted) throw Error('서버의 답이 너무 늦어 멈췄습니다. 잠시 뒤 다시 시도해 주세요.'); throw Error('서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
   if (r.err) { if (['login', 'admin'].includes(r.code) && role) { leave(); route(); } throw Object.assign(Error(r.err), { code: r.code }); }
   return r;
 }
@@ -111,7 +111,7 @@ document.addEventListener('click', async e => { if (e.target.closest?.('[data-re
 async function drawAdmin(S, note) {
   const out = $('adminout'); if (role !== 'admin') return drawGate(out);
   if (!S) { out.innerHTML = '<p class="card"><span class="work">설정을 불러오는 중입니다.</span></p>'; try { S = await api('state'); } catch (e) { if (role) out.innerHTML = `<p class="card">${esc(e.message)}</p>`; return; } if (location.hash !== '#admin') return; }
-  if (S.key) { key = S.key; sessionStorage.setItem('reg-key', key); } aiOn = !!S.ai; ready();
+  if (S.key) { key = S.key; sessionStorage.setItem('reg-key', key); } aiOn = !!(S.ai || S.claude); ready();
   const A = S.ai || { kind: 'gemini', model: 'gemini-3.8-flash', url: '', id: '' };
   out.innerHTML = `${note ? `<p class="note" role="status" style="background:var(--okb);color:var(--ok)">${esc(note)}</p>` : ''}
   <div class="card"><h3 style="margin-top:0">원본 보기</h3><p>규정마다 원본을 열려면 <a href="#origin">원본 규정 확인</a>에서 이름으로 찾으세요.</p><div class="row"><a class="btn" href="${esc(folder)}" target="_blank" rel="noopener">구글 드라이브 원본 폴더 열기</a><button type="button" data-relock>나가기</button></div></div>
@@ -120,22 +120,27 @@ async function drawAdmin(S, note) {
     <label for="newpass">새 접속 코드</label><div class="row" style="margin-top:6px"><input id="newpass" type="password" autocomplete="new-password" style="max-width:320px"><button class="main">${S.user ? '코드 바꾸기' : '코드 정하기'}</button>${S.user ? '<button type="button" id="nocode">코드 없애기</button>' : ''}</div>${showBox('newpass')}<p class="sub">6자 이상, 글자와 숫자를 섞어 주세요. 코드는 다시 볼 수 없으니 따로 적어 두세요.</p><p id="setmsg" role="status"></p></form>
   <form class="card" id="setgate"><h3 style="margin-top:0">관리자 접속 코드</h3><p>관리자 메뉴와 원본 규정 확인을 여는 코드입니다. ${esc(S.admin)}에 정했습니다. 메일로 확인한 기기 ${S.dev}대에서 쓰고 있습니다.</p>
     <label for="newgate">새 관리자 접속 코드</label><div class="row" style="margin-top:6px"><input id="newgate" type="password" autocomplete="new-password" style="max-width:320px"><button class="main">코드 바꾸기</button>${S.dev > 1 ? '<button type="button" id="others">다른 기기 모두 끊기</button>' : ''}</div>${showBox('newgate')}<p id="setgatemsg" role="status"></p></form>
-  <form class="card" id="setai"><h3 style="margin-top:0">AI 연결</h3><p>${S.ai ? `${S.ai.kind === 'gemini' ? '구글 AI' : '연구실 AI'}(${esc(S.ai.model)})를 쓰고 있습니다. ${esc(S.ai.date)}에 연결했습니다.` : 'AI가 연결되지 않았습니다. 규정 찾기는 쓸 수 있지만 문의하기는 쓸 수 없습니다.'}</p>
+  <form class="card" id="setai"><h3 style="margin-top:0">${S.claude ? '다른 분께 답하는 AI' : 'AI 연결'}</h3><p>${S.ai ? `${S.ai.kind === 'gemini' ? '구글 AI' : '연구실 AI'}(${esc(S.ai.model)})를 쓰고 있습니다. ${esc(S.ai.date)}에 연결했습니다.` : 'AI가 연결되지 않았습니다. 규정 찾기는 쓸 수 있지만 문의하기는 쓸 수 없습니다.'}</p><p class="sub">구글의 모델이 붐벼 답하지 않으면 다른 구글 모델이 대신 답합니다.</p>
     <div class="fields"><label>쓸 AI<select id="aikind"><option value="gemini">구글 AI (Gemini)</option><option value="openai">연구실 AI (OpenAI 형식 주소)</option></select></label>
     <label>모델 이름<input id="aimodel" value="${esc(A.model)}" autocomplete="off"></label>
     <label data-lab>주소<input id="aiurl" value="${esc(A.url)}" placeholder="https://로 시작하고 /v1로 끝나는 주소" autocomplete="off"></label>
     <label>열쇠(API 키)<input id="aikey" type="password" autocomplete="off" placeholder="${S.ai?.key ? '저장되어 있습니다. 바꿀 때만 넣으세요' : ''}"></label>
     <label data-lab>Cloudflare Access 아이디(쓸 때만)<input id="aiid" value="${esc(A.id)}" autocomplete="off"></label><label data-lab>Cloudflare Access 비밀 값(쓸 때만)<input id="aisecret" type="password" autocomplete="off"></label></div>
     <p class="sub" style="margin-top:10px">열쇠는 서버에만 저장되고 이 화면에 다시 나오지 않습니다.</p><div class="row"><button class="main">저장하고 연결 확인</button></div><p id="aimsg" role="status"></p></form>
+  <form class="card" id="setclaude"><h3 style="margin-top:0">관리자에게 답하는 AI (클로드)</h3><p>${S.claude ? `관리자로 접속하면 클로드(${esc(S.claude.model)})가 답합니다. ${esc(S.claude.date)}에 연결했습니다.` : '연결하지 않았습니다. 지금은 관리자에게도 위의 AI가 답합니다.'}</p>
+    <p class="sub">접속 코드로 들어온 다른 분에게는 쓰이지 않습니다. 쓴 만큼 요금이 나오며, 답변마다 어림한 사용료를 보여 줍니다.</p>
+    <div class="fields"><label>모델 이름<input id="clmodel" value="${esc(S.claude?.model || 'claude-opus-5-6')}" autocomplete="off"></label><label>클로드 열쇠(API 키)<input id="clkey" type="password" autocomplete="off" placeholder="${S.claude ? '저장되어 있습니다. 바꿀 때만 넣으세요' : 'sk-ant-로 시작합니다'}"></label></div>
+    <div class="row" style="margin-top:10px"><button class="main">저장하고 연결 확인</button>${S.claude ? '<button type="button" id="noclaude">클로드 연결 끊기</button>' : ''}</div><p id="clmsg" role="status"></p></form>
   <form class="card" id="setlimit"><h3 style="margin-top:0">하루 문의 수</h3><p>오늘 ${S.used}건을 썼습니다. 사용료가 갑자기 늘지 않도록 하루에 받을 문의 수를 정합니다.</p><div class="row"><input id="limit" type="number" min="0" max="5000" value="${S.limit}" aria-label="하루 문의 수" style="max-width:140px"><button class="main">저장</button></div><p id="limitmsg" role="status"></p></form>`;
   const kind = () => { const lab = $('aikind').value === 'openai'; for (const l of out.querySelectorAll('[data-lab]')) l.hidden = !lab; };
   $('aikind').value = A.kind; kind(); $('aikind').onchange = () => { kind(); $('aimodel').value = $('aikind').value === A.kind ? A.model : $('aikind').value === 'gemini' ? 'gemini-3.8-flash' : ''; };
   wire('setcode', 'setmsg', async () => drawAdmin(await api('setUser', { code: $('newpass').value }), '접속 코드를 저장했습니다.'));
   wire('setgate', 'setgatemsg', async () => drawAdmin(await api('setAdmin', { code: $('newgate').value }), '관리자 접속 코드를 바꾸었습니다.'));
   wire('setlimit', 'limitmsg', async () => drawAdmin(await api('setLimit', { n: $('limit').value }), '하루 문의 수를 저장했습니다.'));
-  wire('setai', 'aimsg', async () => { const s = await api('setAi', { kind: $('aikind').value, model: $('aimodel').value, url: $('aiurl').value, token: $('aikey').value, id: $('aiid').value, secret: $('aisecret').value }); aiOn = true; ready(); $('aimsg').textContent = '저장했습니다. 연결을 확인하는 중입니다.'; const t = await api('testAi'); drawAdmin(s, `AI를 연결했습니다. 시험 답변까지 ${(t.ms / 1000).toFixed(1)}초 걸렸습니다.`); });
+  wire('setai', 'aimsg', async () => { const s = await api('setAi', { kind: $('aikind').value, model: $('aimodel').value, url: $('aiurl').value, token: $('aikey').value, id: $('aiid').value, secret: $('aisecret').value }); aiOn = true; ready(); $('aimsg').textContent = '저장했습니다. 연결을 확인하는 중입니다.'; const t = await api('testAi'); drawAdmin(s, `AI를 연결했습니다. 시험 답변까지 ${(t.ms / 1000).toFixed(1)}초 걸렸습니다.${t.by.model !== t.by.first ? ` ${t.by.first} 모델이 붐벼 ${t.by.model} 모델이 답했습니다.` : ''}`); });
+  wire('setclaude', 'clmsg', async () => { const s = await api('setClaude', { model: $('clmodel').value, token: $('clkey').value }); aiOn = true; ready(); $('clmsg').textContent = '저장했습니다. 연결을 확인하는 중입니다.'; const t = await api('testAi', { who: 'claude' }); drawAdmin(s, `클로드를 연결했습니다. 시험 답변까지 ${(t.ms / 1000).toFixed(1)}초 걸렸습니다.`); });
   const twice = (id, run) => { if ($(id)) $(id).onclick = async e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = '한 번 더 눌러 주세요'; return; } try { await run(); } catch (x) { $('setmsg').textContent = x.message; } }; };
-  twice('nocode', async () => drawAdmin(await api('setUser', { off: 1 }), '접속 코드를 없앴습니다.')); twice('others', async () => drawAdmin(await api('forget', { dev }), '다른 기기의 접속을 끊었습니다.'));
+  twice('noclaude', async () => drawAdmin(await api('setClaude', { off: 1 }), '클로드 연결을 끊었습니다.')); twice('nocode', async () => drawAdmin(await api('setUser', { off: 1 }), '접속 코드를 없앴습니다.')); twice('others', async () => drawAdmin(await api('forget', { dev }), '다른 기기의 접속을 끊었습니다.'));
 }
 function ready() { $('go').disabled = !role || !aiOn || !!busy; $('noai').hidden = !role || aiOn; }
 
@@ -146,8 +151,9 @@ async function ask(q) {
   busy = stop; turns.push(turn); drawTurns(); ready();
   try {
     const p = await api('plan', { q, past: before }, stop.signal);
-    turn.stage = '조문을 읽고 답을 쓰고 있습니다. 1분쯤 걸릴 수 있습니다.'; drawTurns();
-    turn.a = (await api('answer', { q, past: before, docs: p.docs, searches: p.searches }, stop.signal)).a;
+    turn.stage = '조문을 읽고 답을 쓰고 있습니다. 1~2분 걸릴 수 있습니다.'; drawTurns();
+    const r = await api('answer', { q, past: before, docs: p.docs, searches: p.searches }, stop.signal); turn.a = r.a;
+    if (r.by) turn.by = { ...r.by, usd: r.by.usd == null ? null : r.by.usd + (p.by?.usd || 0) };
     delete turn.stage; saveThread();
   } catch (e) { delete turn.stage; turn.err = stop.signal.aborted ? '확인을 멈췄습니다.' : e.message; }
   busy = null; drawTurns(); ready();
@@ -163,8 +169,9 @@ function answerHTML(a) {
   ${block('절차', a.steps, 'ol')}${block('필요한 증빙', a.documents)}${block('주의할 점', a.cautions)}${block('다른 방법', a.alternatives)}${block('더 알려 주시면 정확해집니다', a.ask)}
   ${a.department ? `<h3>문의할 곳</h3><p>${esc(a.department)}</p>` : ''}`;
 }
+const byLine = b => b ? `<p class="sub" style="margin-top:14px">${b.kind === 'claude' ? '클로드' : b.kind === 'gemini' ? '구글 AI' : '연구실 AI'}(${esc(b.model)})가 답했습니다.${b.model !== b.first ? ` ${esc(b.first)} 모델이 답하지 못해 대신 답했습니다.` : ''}${b.usd != null ? ` 사용료는 약 ${b.usd.toFixed(2)}달러입니다.` : ''}</p>` : '';
 function drawTurns() {
-  $('turns').innerHTML = turns.map((t, i) => `<article class="card"><p class="q">${esc(t.q)}</p>${t.a ? answerHTML(t.a) + `<div class="row" style="margin-top:14px"><button type="button" data-copy="${i}">답변 복사</button></div>`
+  $('turns').innerHTML = turns.map((t, i) => `<article class="card"><p class="q">${esc(t.q)}</p>${t.a ? answerHTML(t.a) + byLine(t.by) + `<div class="row" style="margin-top:14px"><button type="button" data-copy="${i}">답변 복사</button></div>`
     : t.err ? `<p class="note">${esc(t.err)}</p><button type="button" data-retry="${i}">다시 시도</button>`
     : `<div class="row end" style="margin:0"><span class="work">${esc(t.stage)}</span><button type="button" data-stop>멈추기</button></div>`}</article>`).join('');
   const on = turns.length > 0;
