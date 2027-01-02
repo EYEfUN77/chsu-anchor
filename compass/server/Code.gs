@@ -338,8 +338,9 @@ function packet_(x, ids, T) {
   return out;
 }
 // 답을 정리하면서 인용문이 실제 원문에 있는지 맞춰 본다
-/* 인용문을 원문과 맞춘다. 앞에 붙은 항·호 번호만 다르면 원문의 번호와 문장으로 되돌린다. */
+/* 인용문을 원문과 맞춘다. 항·호 번호나 문장 끝의 말투(한다, 함, 합니다)만 다르면 원문으로 되돌린다. */
 const LEAD = /^[\s"'“‘「]*(?:제\s*\d+\s*조(?:의\s*\d+)?\s*(?:\([^)]*\))?\s*|제\s*\d+\s*[항호]\s*|[①-⑳]\s*|\(\d{1,2}\)\s*|\d{1,2}(?:의\d)?[.)](?!\d)\s*|[가-하][.)]\s*|[-–·ㆍ○●◦□■▪•*❍]\s*)+/;
+const TONE = ['한다|함|합니다', '된다|됨|됩니다', '있다|있음|있습니다', '없다|없음|없습니다', '이다|임|입니다'].map(s => new RegExp('(?:' + s + ')\\.?'));
 const SKIP = /[\s“”"'‘’`「」『』|]/;
 function squash(raw) { let t = ''; const at = []; for (let i = 0; i < raw.length; i++) if (!SKIP.test(raw[i])) { const c = raw[i].toLowerCase(); t += c; for (let k = 0; k < c.length; k++) at.push(i); } return { t, at }; }
 function clauseAt(raw, end) {
@@ -352,9 +353,16 @@ function clauseAt(raw, end) {
 }
 function matchQuote(raw, quote, label, loose) {
   const src = String(quote || '').split(loose ? /…|\.{3,}|\(중략\)|\n/ : /…|\.{3,}|\(중략\)/), b = squash(raw), spans = [];
-  const parts = src.map(s => squash(loose ? s.replace(LEAD, '') : s).t).filter(p => loose ? p : p.length >= 4);
+  const parts = src.map(s => squash(loose ? s.replace(LEAD, '').replace(/^(?:단|다만)\s*,\s*/, '') : s).t).filter(p => loose ? p : p.length >= 4);
   if (!parts.length || loose && parts.join('').length < 8) return null;
-  for (const p of parts) { const i = b.t.indexOf(p); if (i < 0) return null; spans.push([b.at[i], b.at[i + p.length - 1] + 1, b.t.indexOf(p, i + 1) < 0]); }
+  for (const p of parts) {
+    let i = b.t.indexOf(p), n = p.length, one = b.t.indexOf(p, i + 1) < 0;
+    if (i < 0 && loose) for (const re of TONE) { // 말투만 바뀐 문장: 앞부분이 같고 원문도 같은 뜻의 끝말로 이어질 때만 인정한다
+      const m = p.match(new RegExp(re.source + '$')); if (!m || m.index < 15) continue;
+      const stem = p.slice(0, m.index), at = b.t.indexOf(stem), e = at >= 0 && b.t.slice(at + stem.length).match(new RegExp('^' + re.source)); if (e) { i = at; n = stem.length + e[0].length; one = b.t.indexOf(stem, at + 1) < 0; break; }
+    }
+    if (i < 0) return null; spans.push([b.at[i], b.at[i + n - 1] + 1, one]);
+  }
   let head = spans[0][0]; const core = squash((src.find(s => squash(s).t.length >= 4) || '').replace(LEAD, '')).t;
   if (core) { const i = b.t.indexOf(core, b.at.indexOf(head)); if (i >= 0) head = b.at[i]; }
   let clause = '';
