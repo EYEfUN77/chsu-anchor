@@ -265,7 +265,9 @@ const RULES = `당신은 춘해보건대학교 교직원의 업무를 돕는 규
 - 상태가 '현행'인 조문을 우선한다. '확인 필요'는 시행 여부가 확인되지 않은 자료이니 근거로 쓰면 그 사실을 cautions에 적는다.
 - '이전판', '폐지', '안·초안', '개정·제정 예고', '참고', '서식'은 판정의 근거로 쓰지 않는다. 곧 바뀔 내용이면 cautions에 구분해 적는다.
 - 사업비 질문은 어느 사업의 돈인지에 따라 답이 다르다. 다른 사업의 지침을 끌어다 쓰지 않는다. 사업을 알 수 없으면 '추가 정보 필요'로 하고 ask에 묻되, 사업별로 답이 갈리는 부분은 summary에 설명한다.
-- 앵커와 RISE는 같은 사업의 새 이름과 옛 이름이다. 앵커 집행 지침은 4차 개정이 가장 새것이다.
+- 앵커와 RISE는 같은 사업의 새 이름과 옛 이름이다. 앵커 사업비의 교육부 기준은 집행 및 관리 지침 5차 개정(2026.12.30. 시행)과 그 FAQ이고, 대학 기준은 앵커사업 사업비 집행세칙(2026.12.08. 개정)이다. 옛 RISE 집행세칙과 4차 이전 지침은 근거로 쓰지 않는다.
+- 앵커 사업비에서 대학 세칙과 5차 지침의 내용이 다르면 한쪽만 답하지 않는다. summary에 두 기준의 값과 차이를 모두 적고, 두 조문을 basis에 넣는다. 세칙 제22조에 따라 교육부 지침이 우선하고, 세칙이 더 엄격한 곳은 세칙도 지켜야 안전하다고 알린다. 세칙이 아직 5차 지침에 맞춰 고쳐지지 않았을 수 있으니 집행 전에 울산앵커센터와 사업단에 확인하라고 cautions에 적는다.
+- 5차 지침은 2026.12.30. 이후 지출행위부터 적용한다. 그 전에 지출행위가 끝난 건은 종전 지침을 따른다는 점을, 질문이 지난 집행에 관한 것일 때만 cautions에 적는다. 간접비 산출방식의 변경은 2027 사업연도부터 적용한다.
 - 금액, 기한, 비율은 원문에 있는 값만 쓴다. OCR 표시가 있는 문서의 숫자는 원본 확인이 필요하다고 cautions에 적는다.
 - 조문에서 답을 찾지 못하면 '규정에 없음'으로 하고, 금지된 것도 허용된 것도 아니라는 점과 물어볼 부서를 알린다. 추측으로 '가능'이라고 하지 않는다.`;
 const SHAPE = `다음 JSON 하나만 출력한다.
@@ -291,7 +293,11 @@ function ask_(q) {
   return { q: s, past: past ? '\n앞선 문답\n' + past + '\n' : '' };
 }
 // 확정 전 자료는 코드가 있는 분에게만 쓴다
-const may_ = role => d => !!role || d.s !== '안·초안' && d.s !== '개정·제정 예고';
+// 앵커(옛 RISE)의 이전판과 신구대조표는 옛 기준이 답에 섞이지 않도록 아무에게도 쓰지 않는다
+const anchor_ = d => /^0[234] /.test(d.c), old_ = d => /^(0[234]|13) /.test(d.c) && (d.s === '이전판' || d.s === '폐지' || /신구 ?대조표/.test(d.n) || anchor_(d) && d.s !== '현행' && /사업비 ?집행/.test(d.n));
+const may_ = role => d => !old_(d) && (!!role || d.s !== '안·초안' && d.s !== '개정·제정 예고');
+// 앵커 사업비를 물으면 현행 집행세칙, 지침, FAQ를 늘 먼저 본다
+const core_ = (x, s) => /앵커|rise|라이즈/i.test(s) ? x.docs.filter(d => anchor_(d) && d.s === '현행' && /사업비 집행/.test(d.n)).map(d => d.id) : [];
 function count_(role) {
   const c = cache_(), k = (role ? 'ask' : 'askg') + now_(), m = 'askm' + now_('HHmm');
   locked_(() => {
@@ -316,7 +322,7 @@ function plan_(q, role) {
 }
 function answer_(q, role) {
   if (!role) { const k = 'tk' + String(q.t || '').slice(0, 80), v = locked_(() => { const s = cache_().get(k); cache_().remove(k); return s; }); if (!v) fail_('문의를 처음부터 다시 해 주세요.'); q = Object.assign(JSON.parse(v), { past: q.past }); }
-  const may = may_(role), Q = ask_(q), x = load_(true), B = budget_(role); let ids = gather_(x, list_(q.searches).map(s => s.slice(0, 60)).slice(0, 16).concat(Q.q), list_(q.docs).slice(0, 10), [], B, may), T = texts_(ids), raw;
+  const may = may_(role), Q = ask_(q), x = load_(true), B = budget_(role), core = core_(x, Q.q + ' ' + Q.past); let ids = gather_(x, list_(q.searches).map(s => s.slice(0, 60)).slice(0, 16).concat(Q.q), core.concat(list_(q.docs).filter(i => core.indexOf(i) < 0).slice(0, 10)), [], B, may), T = texts_(ids), raw;
   for (let round = 0; round < 2; round++) {
     raw = ai_(RULES, '오늘 날짜: ' + now_() + '\n' + Q.past + '\n질문: ' + Q.q + '\n\n조문 자료' + packet_(x, ids, T) + '\n\n' + SHAPE + (round ? '' : MORE), role, 60);
     const more = !round && raw.need_more, words = more ? list_(more.searches).concat(list_(more.docs)).slice(0, 16) : []; if (!words.length) break;
