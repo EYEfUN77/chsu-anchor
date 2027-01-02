@@ -174,7 +174,7 @@ function answerHTML(a) {
   return `<span class="verdict ${VERDICT[a.verdict]}">${esc(a.verdict)}</span><p class="sum">${esc(a.summary)}</p>
   ${a.notes.map(n => `<p class="note">${esc(n)}</p>`).join('')}
   ${a.basis.length ? `<h3>근거</h3>${a.basis.map(b => `<div class="basis"><b>${src(origin(b))}${esc(b.doc)}</b>${origin(b)?.w ? `<span class="where">위치: ${esc(origin(b).w)}</span>` : ''}${b.label ? `${esc(b.label)}${b.clause ? ` ${esc(b.clause)}` : ''} ` : ''}
-    <span class="row" style="margin-top:4px">${b.state ? tag(b.state) : ''}${b.ok ? '<span class="tag ok">원문 일치</span>' + (b.fixed ? '<span class="sub">AI가 잘못 적은 번호를 원문대로 바로잡음</span>' : '') : '<span class="tag no">원문과 다름, 확인 필요</span>'}${b.ocr ? '<span class="tag mid">스캔 문서, 숫자 확인</span>' : ''}${b.date ? `<span class="sub">기준일 ${esc(b.date)}</span>` : ''}</span>
+    <span class="row" style="margin-top:4px">${b.state ? tag(b.state) : ''}${b.ok ? '<span class="tag ok">원문 일치</span>' + (b.fixed ? '<span class="sub">AI가 다르게 옮긴 번호나 문장 끝을 원문대로 바로잡음</span>' : '') : '<span class="tag no">원문과 다름, 확인 필요</span>'}${b.ocr ? '<span class="tag mid">스캔 문서, 숫자 확인</span>' : ''}${b.date ? `<span class="sub">기준일 ${esc(b.date)}</span>` : ''}</span>
     <blockquote>${esc(b.quote)}</blockquote><p>${esc(b.point)}</p>${b.docId ? `<button type="button" class="link" data-doc="${esc(b.docId)}" data-chunk="${esc(b.chunk)}">조문 전체 보기${role ? '' : ' (접속 코드 필요)'}</button>` : ''}</div>`).join('')}` : ''}
   ${block('절차', a.steps, 'ol')}${block('필요한 증빙', a.documents)}${block('주의할 점', a.cautions)}${block('다른 방법', a.alternatives)}${block('더 알려 주시면 정확해집니다', a.ask)}
   ${a.department ? `<h3>문의할 곳</h3><p>${esc(a.department)}</p>` : ''}`;
