@@ -309,7 +309,7 @@ async function drawData() {
   <div class="duo"><div class="card"><h3 style="margin-top:0">상태</h3>${bars(info.s, k => k)}<p class="sub" style="margin-top:12px">현행은 그룹웨어 게시본처럼 근거가 있는 것만 표시했습니다. 확인 필요는 시행 여부를 확인하지 못한 자료입니다.</p></div>
   <div class="card"><h3 style="margin-top:0">분류</h3>${bars(info.c, k => k.slice(3), true)}</div></div>
   <div class="card"><h3 style="margin-top:0">알아 두실 점</h3><ul>
-  <li>앵커사업 운영규정 확정본은 찾지 못했습니다.</li>
+  <li>앵커사업: 교육부 운영규정(훈령 제575호)과 집행 지침 5차 개정, 우리 대학 사업비 집행세칙(2026.12.08. 개정)은 확정본을 반영했습니다. 우리 대학의 「앵커사업 운영 규정」만 개정안 상태로 있어, 그 부분은 2025년 「RISE사업 운영 규정」을 기준으로 답합니다.</li>
   <li>스캔 문서라 글자가 틀릴 수 있는 자료 ${info.ocr.length}건: ${info.ocr.map(esc).join(', ')}</li>
   ${info.none.length ? `<li>본문을 글자로 옮기지 못한 자료: ${info.none.map(esc).join(', ')}</li>` : ''}<li>주민등록번호, 휴대전화 번호, 이메일, 계좌번호는 가렸습니다.</li></ul></div>`;
 }
