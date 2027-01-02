@@ -162,7 +162,7 @@ function texts_(ids) {
   });
   return out;
 }
-const pub_ = d => ({ id: d.id, n: d.n, org: d.org, k: d.k, c: d.c, s: d.s, d: d.d, db: d.db, ocr: d.ocr, m: d.m, z: d.z - d.a });
+const pub_ = d => ({ id: d.id, n: d.n, org: d.org, g: d.g, w: d.w, k: d.k, c: d.c, s: d.s, d: d.d, db: d.db, ocr: d.ocr, m: d.m, z: d.z - d.a });
 function docs_(q, role) { const x = load_(); return { built: x.built, docs: x.docs.map(pub_), ai: !!(get_('AI') || role === 'admin' && get_('CLAUDE')) }; }
 // 자료 현황. 코드가 없어도 보므로 건수와 안내에 필요한 이름만 보낸다
 function info_() {
@@ -266,7 +266,7 @@ const RULES = `당신은 춘해보건대학교 교직원의 업무를 돕는 규
 - '이전판', '폐지', '안·초안', '개정·제정 예고', '참고', '서식'은 판정의 근거로 쓰지 않는다. 곧 바뀔 내용이면 cautions에 구분해 적는다.
 - 사업비 질문은 어느 사업의 돈인지에 따라 답이 다르다. 다른 사업의 지침을 끌어다 쓰지 않는다. 사업을 알 수 없으면 '추가 정보 필요'로 하고 ask에 묻되, 사업별로 답이 갈리는 부분은 summary에 설명한다.
 - 앵커와 RISE는 같은 사업의 새 이름과 옛 이름이다. 앵커 사업비의 교육부 기준은 집행 및 관리 지침 5차 개정(2026.12.30. 시행)과 그 FAQ이고, 대학 기준은 앵커사업 사업비 집행세칙(2026.12.08. 개정)이다. 옛 RISE 집행세칙과 4차 이전 지침은 근거로 쓰지 않는다.
-- 앵커 사업비에서 대학 세칙과 5차 지침이 충돌하면 위 원칙에 따라 5차 지침으로 결론을 낸다(세칙 제22조도 교육부 지침에 어긋나게 집행할 수 없다고 정한다). 지침의 조문을 basis의 앞에 두고, 세칙의 다른 값과 세칙 정비가 필요하다는 점을 cautions에 적는다. 세칙이 지침보다 더 엄격한 곳도 지침으로 판정하고, 세칙 조문이 아직 더 엄격하다고 cautions에 적는다. 예: 장비 사전 승인 기관을 나누는 금액, 수정사업계획서(지침은 30% 이상 변경할 때 의무), 센터장·부서장 보직수당(FAQ는 내부 규정에서 보직의 역할과 책임이 확인되면 가능).
+- 앵커 사업비에서 대학 세칙과 5차 지침이 충돌하면 위 원칙에 따라 5차 지침으로 결론을 낸다(세칙 제22조도 교육부 지침에 어긋나게 집행할 수 없다고 정한다). 지침의 조문을 basis의 앞에 두고, 세칙의 다른 값과 세칙 정비가 필요하다는 점을 cautions에 적는다. 세칙이 지침보다 더 엄격한 곳도 지침으로 판정하고, 세칙 조문이 아직 더 엄격하다고 cautions에 적는다. 예: 장비 사전 승인 기관을 나누는 금액, 수정사업계획서(지침은 30% 이상 변경할 때 의무), 센터장·부서장 보직수당, 내부 교직원 위원회수당. 이때 지침이 붙인 조건을 cautions에 꼭 함께 적는다. 변경액이 30% 미만이어도 심의·의결, 센터 사전 통지, 변경 후 보고는 필요하다. 센터장·부서장 보직수당은 FAQ에 따라 내부 규정으로 보직과 역할·책임이 확인되어야 하므로 "조건부 가능"이고, 현행 세칙에는 그 근거가 없어 규정 정비가 먼저다. 내부 교직원 위원회수당은 전담조직 밖이고 본 업무 범위 밖이며 시·도 세부 기준이 있어야 "조건부 가능"이다. 단가와 장학금 세부 대상처럼 지침이 대학에 맡긴 것은 세칙을 지킨다.
 - 교육부훈령 제575호는 앵커 사업의 상위 규정이고, 사업비의 세부 기준은 교육부 지침에 맡긴다. 1억 원 초과 3억 원 미만 장비의 사전 승인은 5차 지침에 따라 지역앵커센터로 답하되, 훈령 제9조 제1항 제7호의 '3천만 원 초과 1억 원 이하'는 전담기관에 맡길 수 있는 업무의 목록이니 승인 경계로 답하지 않고, 이 문구가 있으니 신청 전에 울산앵커센터에 승인 기관을 확인하라고 cautions에 반드시 적는다.
 - 5차 지침은 2026.12.30. 이후 지출행위부터 적용한다. 그 전에 지출행위가 끝난 건은 종전 지침을 따른다는 점을, 질문이 지난 집행에 관한 것일 때만 cautions에 적는다. 간접비 산출방식의 변경은 2027 사업연도부터 적용한다.
 - 금액, 기한, 비율은 원문에 있는 값만 쓴다. 한도, 단가, 등급을 물으면 조문의 금액을 등급과 조건별로 summary나 steps에 직접 적고, '조문을 확인하라'는 말로 대신하지 않는다. OCR 표시가 있는 문서의 숫자는 원본 확인이 필요하다고 cautions에 적는다.
@@ -338,15 +338,43 @@ function packet_(x, ids, T) {
   return out;
 }
 // 답을 정리하면서 인용문이 실제 원문에 있는지 맞춰 본다
-const bare_ = s => sq_(s).replace(/[“”"'‘’`「」『』|]/g, '');
+/* 인용문을 원문과 맞춘다. 앞에 붙은 항·호 번호만 다르면 원문의 번호와 문장으로 되돌린다. */
+const LEAD = /^[\s"'“‘「]*(?:제\s*\d+\s*조(?:의\s*\d+)?\s*(?:\([^)]*\))?\s*|제\s*\d+\s*[항호]\s*|[①-⑳]\s*|\(\d{1,2}\)\s*|\d{1,2}(?:의\d)?[.)](?!\d)\s*|[가-하][.)]\s*|[-–·ㆍ○●◦□■▪•*❍]\s*)+/;
+const SKIP = /[\s“”"'‘’`「」『』|]/;
+function squash(raw) { let t = ''; const at = []; for (let i = 0; i < raw.length; i++) if (!SKIP.test(raw[i])) { const c = raw[i].toLowerCase(); t += c; for (let k = 0; k < c.length; k++) at.push(i); } return { t, at }; }
+function clauseAt(raw, end) {
+  const last = (s, re) => { let m = null; for (const x of s.matchAll(re)) m = x; return m; };
+  let s = raw.slice(0, end); const p = last(s, /(?:^|\n|[.)>])\s*([①-⑳])/g); if (!p && !/^\s*제\s*\d+\s*조/.test(raw)) return '';
+  if (p) s = s.slice(p.index + p[0].length);
+  const h = last(s, /\n\s*(\d{1,2}(?:의\d)?)\.(?!\d)/g); if (h) s = s.slice(h.index + h[0].length);
+  const m = h && last(s, /\n\s*([가-하])\.\s/g);
+  return [p && `제${p[1].charCodeAt(0) - 9311}항`, h && `제${h[1].replace(/의(\d)/, '호의$1')}${/의/.test(h[1]) ? '' : '호'}`, m && `${m[1]}목`].filter(Boolean).join(' ');
+}
+function matchQuote(raw, quote, label, loose) {
+  const src = String(quote || '').split(loose ? /…|\.{3,}|\(중략\)|\n/ : /…|\.{3,}|\(중략\)/), b = squash(raw), spans = [];
+  const parts = src.map(s => squash(loose ? s.replace(LEAD, '') : s).t).filter(p => loose ? p : p.length >= 4);
+  if (!parts.length || loose && parts.join('').length < 8) return null;
+  for (const p of parts) { const i = b.t.indexOf(p); if (i < 0) return null; spans.push([b.at[i], b.at[i + p.length - 1] + 1, b.t.indexOf(p, i + 1) < 0]); }
+  let head = spans[0][0]; const core = squash((src.find(s => squash(s).t.length >= 4) || '').replace(LEAD, '')).t;
+  if (core) { const i = b.t.indexOf(core, b.at.indexOf(head)); if (i >= 0) head = b.at[i]; }
+  let clause = '';
+  if (/제\s*\d+\s*조/.test(label || '') && spans.every(s => s[2])) { const a = clauseAt(raw, head), z = clauseAt(raw, Math.max(...spans.map(s => s[1]))); clause = !a || a === z ? a : z ? `${a}부터 ${z}까지` : a; }
+  if (!loose) return { quote: String(quote), clause, fixed: false };
+  let out = '', prev = -1;
+  for (const [from, to, one] of spans) {
+    let f = from; if (one) { const ls = raw.lastIndexOf('\n', from - 1) + 1, pre = raw.slice(ls, from), m = pre.match(/[①-⑳]\s*$/); if (pre.trim() && !pre.replace(LEAD, '').trim()) f = ls; else if (m) f = ls + m.index; }
+    out += (prev < 0 ? '' : raw.slice(prev, Math.max(prev, f)).trim() ? ' … ' : ' ') + raw.slice(Math.max(f, prev), to).replace(/\s+/g, ' ').trim(); prev = to;
+  }
+  return { quote: out, clause, fixed: true };
+}
 function settle_(x, raw, ids, T) {
   if (!raw || !raw.summary) fail_('AI의 답을 읽지 못했습니다. 다시 시도해 주세요.', 'ai');
   const basis = (Array.isArray(raw.basis) ? raw.basis : []).slice(0, 8).map(b => {
-    b = b || {}; const n = /\d/.test(b.ref || '') ? Number(String(b.ref).replace(/\D/g, '')) : -1, pre = ids.indexOf(n) >= 0 ? n : null, parts = String(b.quote || '').split(/…|\.{3,}|\(중략\)/).map(bare_).filter(p => p.length >= 4);
-    const inside = i => { const t = bare_(T[i]); return parts.every(p => t.indexOf(p) >= 0); };
-    let ok = false, at = pre; if (parts.length) { if (pre != null && inside(pre)) ok = true; else { const o = ids.filter(inside)[0]; if (o != null) { ok = true; at = o; } } }
+    b = b || {}; const n = /\d/.test(b.ref || '') ? Number(String(b.ref).replace(/\D/g, '')) : -1, pre = ids.indexOf(n) >= 0 ? n : null;
+    let hit = null, at = pre;
+    for (const loose of [false, true]) { if (hit) break; for (const k of pre != null ? [pre, ...ids.filter(k => k !== pre)] : ids) { hit = matchQuote(T[k], b.quote, x.labels[k], loose); if (hit) { at = k; break; } } }
     const d = at != null ? x.docs[x.of[at]] : null;
-    return { ok: ok, chunk: at, docId: d ? d.id : '', doc: d ? d.n : '출처를 찾지 못한 인용', label: d ? x.labels[at] : '', state: d ? d.s : '', date: d ? d.d || '' : '', ocr: d ? d.ocr : 0, quote: String(b.quote || ''), point: String(b.point || '') };
+    return { ok: !!hit, fixed: !!hit && hit.fixed, clause: hit ? hit.clause : '', tag: d ? d.g || '' : '', where: d ? d.w || '' : '', chunk: at, docId: d ? d.id : '', doc: d ? d.n : '출처를 찾지 못한 인용', label: d ? x.labels[at] : '', state: d ? d.s : '', date: d ? d.d || '' : '', ocr: d ? d.ocr : 0, quote: hit ? hit.quote : String(b.quote || ''), point: String(b.point || '') };
   });
   const V = ['가능', '조건부 가능', '불가', '규정에 없음', '추가 정보 필요', '안내'], verdict = V.indexOf(raw.verdict) >= 0 ? raw.verdict : '안내', notes = [], good = basis.filter(b => b.ok);
   if (V.indexOf(verdict) < 3) {

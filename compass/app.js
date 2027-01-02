@@ -12,7 +12,7 @@ const list = a => (Array.isArray(a) ? a : a ? [a] : []).map(String).filter(s => 
 
 const sq = s => String(s ?? '').replace(/\s+/g, '').toLowerCase();
 let role = '', key = sessionStorage.getItem('reg-key') || '', docs = [], built = '', aiOn = true, folder = ''; // role: '' | 'user' | 'admin'. 판단은 서버가 하고 여기 값은 화면을 고르는 데만 쓴다
-let turns = [], threadId = null, busy = null, focusChunk = null;
+let turns = [], threadId = null, busy = null, shelf = null, focusChunk = null;
 let dev = localStorage.getItem('reg-dev'); if (!dev) { dev = crypto.randomUUID() + '-' + crypto.randomUUID().slice(0, 8); localStorage.setItem('reg-dev', dev); }
 
 /* ---------- 서버와 주고받기 ---------- */
@@ -25,7 +25,7 @@ async function api(a, q, signal) {
   return r;
 }
 globalThis.api = api;
-function leave() { role = key = folder = ''; docs = []; aiOn = true; read.clear(); sessionStorage.removeItem('reg-key'); ready(); drawTurns(); }
+function leave() { shelf = null; role = key = folder = ''; docs = []; aiOn = true; read.clear(); sessionStorage.removeItem('reg-key'); ready(); drawTurns(); }
 async function enter(r) {
   key = r.key || key; sessionStorage.setItem('reg-key', key);
   const x = await api('docs'), f = r.role === 'admin' ? (await api('state')).folder : '';
@@ -101,7 +101,7 @@ function drawOrigin() {
   const list = () => {
     const q = sq($('originq').value), hit = docs.filter(d => !q || sq(d.n).includes(q));
     $('origincount').textContent = `${hit.length}개${hit.length > 60 ? ' 가운데 60개를 보여 줍니다. 이름을 넣어 좁혀 주세요.' : ''}`;
-    $('originlist').innerHTML = hit.slice(0, 60).map(d => `<div class="src"><div><strong>${esc(d.n)}</strong>${tag(d.s)}</div>${srcLink(d.id)}</div>`).join('');
+    $('originlist').innerHTML = hit.slice(0, 60).map(d => `<div class="src"><div><strong>${src(d)}${esc(d.n)}</strong>${tag(d.s)}</div>${srcLink(d.id)}</div>`).join('');
   };
   $('originq').oninput = list; list();
 }
@@ -150,7 +150,7 @@ async function drawAdmin(S, note) {
   const twice = (id, run) => { if ($(id)) $(id).onclick = async e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = '한 번 더 눌러 주세요'; return; } try { await run(); } catch (x) { $('setmsg').textContent = x.message; } }; };
   twice('noclaude', async () => drawAdmin(await api('setClaude', { off: 1 }), '클로드 연결을 끊었습니다.')); twice('nocode', async () => drawAdmin(await api('setUser', { off: 1 }), '접속 코드를 없앴습니다.')); twice('others', async () => drawAdmin(await api('forget', { dev }), '다른 기기의 접속을 끊었습니다.'));
 }
-function ready() { $('go').disabled = !aiOn || !!busy; $('noai').hidden = aiOn; }
+function ready() { $('go').disabled = $('topform').querySelector('.main').disabled = !aiOn || !!busy; $('noai').hidden = aiOn; }
 
 /* ---------- 문의 ---------- */
 const past = () => turns.filter(t => t.a).slice(-4).map(t => ({ q: t.q, a: `[${t.a.verdict}] ${t.a.summary}\n근거: ${t.a.basis.map(b => `${b.doc} ${b.label}`).join('; ')}` }));
@@ -162,17 +162,19 @@ async function ask(q) {
     turn.stage = '조문을 읽고 답을 쓰고 있습니다. 1~2분 걸릴 수 있습니다.'; drawTurns();
     const r = await api('answer', { q, past: before, docs: p.docs, searches: p.searches, t: p.t }, stop.signal); turn.a = r.a;
     if (r.by) turn.by = { ...r.by, usd: r.by.usd == null ? null : r.by.usd + (p.by?.usd || 0) };
-    delete turn.stage; if (role) saveThread();
+    delete turn.stage; if (turns.includes(turn) && role) saveThread();
   } catch (e) { delete turn.stage; turn.err = stop.signal.aborted ? '확인을 멈췄습니다.' : e.message; }
-  busy = null; drawTurns(); ready();
+  if (busy === stop) busy = null; drawTurns(); ready();
 }
 
+const src = d => d?.g ? `<span class="gtag">[${esc(d.g)}]</span> ` : '';
+const origin = b => b.tag ? { g: b.tag, w: b.where } : docs.find(d => d.id === b.docId); // 예전 기록에는 구분이 없어 목록에서 찾는다
 const block = (t, a, o) => a?.length ? `<h3>${t}</h3><${o || 'ul'}>${a.map(x => `<li>${esc(x)}</li>`).join('')}</${o || 'ul'}>` : '';
 function answerHTML(a) {
   return `<span class="verdict ${VERDICT[a.verdict]}">${esc(a.verdict)}</span><p class="sum">${esc(a.summary)}</p>
   ${a.notes.map(n => `<p class="note">${esc(n)}</p>`).join('')}
-  ${a.basis.length ? `<h3>근거</h3>${a.basis.map(b => `<div class="basis"><b>${esc(b.doc)}</b>${b.label ? `${esc(b.label)} ` : ''}
-    <span class="row" style="margin-top:4px">${b.state ? tag(b.state) : ''}${b.ok ? '<span class="tag ok">원문 일치</span>' : '<span class="tag no">원문과 다름, 확인 필요</span>'}${b.ocr ? '<span class="tag mid">스캔 문서, 숫자 확인</span>' : ''}${b.date ? `<span class="sub">기준일 ${esc(b.date)}</span>` : ''}</span>
+  ${a.basis.length ? `<h3>근거</h3>${a.basis.map(b => `<div class="basis"><b>${src(origin(b))}${esc(b.doc)}</b>${origin(b)?.w ? `<span class="where">위치: ${esc(origin(b).w)}</span>` : ''}${b.label ? `${esc(b.label)}${b.clause ? ` ${esc(b.clause)}` : ''} ` : ''}
+    <span class="row" style="margin-top:4px">${b.state ? tag(b.state) : ''}${b.ok ? '<span class="tag ok">원문 일치</span>' + (b.fixed ? '<span class="sub">AI가 잘못 적은 번호를 원문대로 바로잡음</span>' : '') : '<span class="tag no">원문과 다름, 확인 필요</span>'}${b.ocr ? '<span class="tag mid">스캔 문서, 숫자 확인</span>' : ''}${b.date ? `<span class="sub">기준일 ${esc(b.date)}</span>` : ''}</span>
     <blockquote>${esc(b.quote)}</blockquote><p>${esc(b.point)}</p>${b.docId ? `<button type="button" class="link" data-doc="${esc(b.docId)}" data-chunk="${esc(b.chunk)}">조문 전체 보기${role ? '' : ' (접속 코드 필요)'}</button>` : ''}</div>`).join('')}` : ''}
   ${block('절차', a.steps, 'ol')}${block('필요한 증빙', a.documents)}${block('주의할 점', a.cautions)}${block('다른 방법', a.alternatives)}${block('더 알려 주시면 정확해집니다', a.ask)}
   ${a.department ? `<h3>문의할 곳</h3><p>${esc(a.department)}</p>` : ''}`;
@@ -184,9 +186,9 @@ function drawTurns() {
     : `<div class="row end" style="margin:0"><span class="work">${esc(t.stage)}</span><button type="button" data-stop>멈추기</button></div>`}</article>`).join('');
   const on = turns.length > 0;
   $('v-ask').classList.toggle('on', on); $('examples').hidden = on; $('fresh').hidden = !on; $('qlabel').textContent = on ? '이어서 묻기' : '문의 내용';
-  $('fresh').disabled = !!busy;
+  $('topform').hidden = !on; $('undo').hidden = on || !shelf;
 }
-const plain = t => { const a = t.a, sec = (h, l) => l.length ? `\n\n[${h}]\n${l.map(x => `- ${x}`).join('\n')}` : ''; return `질문: ${t.q}\n판정: ${a.verdict}\n${a.summary}${sec('확인', a.notes)}${sec('근거', a.basis.map(b => `${b.doc} ${b.label} (${b.state || '출처 불명'}${b.ok ? '' : ', 원문 대조 안 됨'}): "${b.quote}"`))}${sec('절차', a.steps)}${sec('증빙', a.documents)}${sec('주의', a.cautions)}${sec('다른 방법', a.alternatives)}${a.department ? `\n\n문의할 곳: ${a.department}` : ''}`; };
+const plain = t => { const a = t.a, sec = (h, l) => l.length ? `\n\n[${h}]\n${l.map(x => `- ${x}`).join('\n')}` : ''; return `질문: ${t.q}\n판정: ${a.verdict}\n${a.summary}${sec('확인', a.notes)}${sec('근거', a.basis.map(b => `${origin(b)?.g ? `[${origin(b).g}] ` : ''}${b.doc} ${b.label}${b.clause ? ` ${b.clause}` : ''} (${origin(b)?.w ? `위치: ${origin(b).w}, ` : ''}${b.state || '출처 불명'}${b.ok ? '' : ', 원문 대조 안 됨'}): "${b.quote}"`))}${sec('절차', a.steps)}${sec('증빙', a.documents)}${sec('주의', a.cautions)}${sec('다른 방법', a.alternatives)}${a.department ? `\n\n문의할 곳: ${a.department}` : ''}`; };
 
 $('turns').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -195,15 +197,26 @@ $('turns').addEventListener('click', async e => {
   else if (b.dataset.retry && !busy) { const [t] = turns.splice(+b.dataset.retry, 1); ask(t.q); }
   else if (b.dataset.copy) { try { await navigator.clipboard.writeText(plain(turns[+b.dataset.copy])); b.textContent = '복사했습니다'; } catch { b.textContent = '복사하지 못했습니다'; } }
 });
-$('askform').addEventListener('submit', e => {
-  e.preventDefault(); const q = $('question').value.trim();
-  if (!q || !aiOn || busy) return;
+function send(field, msg) {
+  const q = $(field).value.trim(); $(msg).hidden = true;
+  if (!q) return $(field).focus();
+  if (!aiOn || busy) return;
   const pii = /\d{6}\s*-\s*[1-8]\d{6}/.test(q) ? '주민등록번호' : /01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/.test(q) ? '휴대전화 번호' : /[\w.+-]+@[\w-]+\.\w/.test(q) ? '이메일 주소' : '';
-  $('piimsg').hidden = !pii; if (pii) { $('piimsg').textContent = `${pii}로 보이는 내용이 있어 보내지 않았습니다. 지우고 다시 눌러 주세요.`; return; }
-  $('question').value = ''; $('question').dispatchEvent(new Event('input', { bubbles: true })); ask(q);
-});
+  if (pii) { $(msg).hidden = false; $(msg).textContent = `${pii}로 보이는 내용이 있어 보내지 않았습니다. 지우고 다시 눌러 주세요.`; return; }
+  shelf = null; $(field).value = ''; $(field).dispatchEvent(new Event('input', { bubbles: true })); ask(q);
+  if (field === 'topq') $('turns').lastElementChild?.scrollIntoView({ block: 'start' });
+}
+$('askform').addEventListener('submit', e => { e.preventDefault(); send('question', 'piimsg'); });
+$('topform').addEventListener('submit', e => { e.preventDefault(); if (!$('topq').value.trim() && $('question').value.trim()) send('question', 'toppii'); else send('topq', 'toppii'); });
 $('question').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('askform').requestSubmit(); });
-$('fresh').onclick = () => { turns = []; threadId = null; drawTurns(); $('question').focus(); };
+// 새 문의: 답을 쓰는 중이면 멈추고 화면을 비운다. 방금 내용은 다음 문의 전까지 되돌릴 수 있다
+function fresh() {
+  if (turns.length) { busy?.abort(); busy = null; shelf = { turns, threadId }; turns = []; threadId = null; for (const f of ['question', 'topq']) { $(f).value = ''; $(f).dispatchEvent(new Event('input', { bubbles: true })); } for (const m of ['piimsg', 'toppii']) $(m).hidden = true; }
+  drawTurns(); ready(); scrollTo(0, 0); $('question').focus({ preventScroll: true });
+}
+document.querySelectorAll('[data-fresh]').forEach(b => b.onclick = fresh);
+document.querySelector('nav a[href="#ask"]').addEventListener('click', fresh);
+$('undo').onclick = () => { if (!shelf) return; ({ turns, threadId } = shelf); shelf = null; drawTurns(); scrollTo(0, 0); };
 document.querySelector('.eg').innerHTML = EXAMPLES.map(([k, x]) => `<button type="button" data-q="${esc(x)}"><small>${esc(k)}</small>${esc(x)}<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button>`).join('');
 document.querySelector('.eg').onclick = e => { const b = e.target.closest('button'); if (b) { $('question').value = b.dataset.q; $('question').dispatchEvent(new Event('input', { bubbles: true })); $('question').focus(); } };
 
@@ -224,7 +237,7 @@ async function find() {
   const my = ++turn; if (!role) return;
   const q = $('findq').value.trim(), cat = $('findcat').value, key = sq(q);
   const named = docs.filter(d => mode(d) && (!cat || d.c === cat) && (!key || sq(d.n).includes(key)));
-  const row = d => `<button class="item" data-doc="${esc(d.id)}"><strong>${esc(d.n)}</strong>${tag(d.s)} <span class="sub">${esc(d.c.slice(3))}${d.d ? `, 기준일 ${esc(d.d)}` : ''}</span></button>`;
+  const row = d => `<button class="item" data-doc="${esc(d.id)}"><strong>${src(d)}${esc(d.n)}</strong>${tag(d.s)} <span class="sub">${esc(d.c.slice(3))}${d.d ? `, 기준일 ${esc(d.d)}` : ''}</span></button>`;
   let html = named.slice(0, key ? 8 : page).map(row).join('');
   if (key.length < 2) { if (named.length > (key ? 8 : page) && !key) html += '<p><button type="button" data-more>더 보기</button></p>'; $('findn').textContent = `규정 ${named.length}건`; $('findout').innerHTML = html; return; }
   const head = named.length ? `<h3>규정 이름</h3>${html}` : '';
@@ -233,7 +246,7 @@ async function find() {
   if (my !== turn) return;
   const n = r.hits.length, full = n >= Math.min(80, page);
   $('findn').textContent = `이름이 맞는 규정 ${named.length}건, 본문에서 찾은 조문 ${n}${full ? '개 이상' : '개'}`;
-  html = head + (n ? `<h3>본문</h3>${r.hits.map(h => { const d = docs.find(x => x.id === h.id); return `<button class="item" data-doc="${esc(h.id)}" data-chunk="${h.i}"><strong>${esc(d.n)}</strong>${tag(d.s)} ${esc(h.label)}<span class="snip">${snip(h.text, r.terms)}</span></button>`; }).join('')}` : '');
+  html = head + (n ? `<h3>본문</h3>${r.hits.map(h => { const d = docs.find(x => x.id === h.id); return `<button class="item" data-doc="${esc(h.id)}" data-chunk="${h.i}"><strong>${src(d)}${esc(d.n)}</strong>${tag(d.s)} ${esc(h.label)}<span class="snip">${snip(h.text, r.terms)}</span></button>`; }).join('')}` : '');
   if (full && page < 80) html += '<p><button type="button" data-more>더 보기</button></p>';
   $('findout').innerHTML = html || '<p class="card">찾은 내용이 없습니다. 낱말을 줄이거나 상태를 "이전판·폐지 포함"으로 바꿔 보세요.</p>';
 }
@@ -248,7 +261,7 @@ const read = new Map(); // 한 번 읽은 전문은 화면을 닫을 때까지 �
 async function drawDoc(id) {
   const d = docs.find(x => x.id === id), out = $('docout'), at = focusChunk;
   if (!d) { out.innerHTML = '<p class="card">없는 규정입니다.</p>'; return; }
-  out.innerHTML = `<button type="button" id="back">뒤로</button><h2 style="margin-top:14px">${esc(d.n)}</h2><p>${tag(d.s)} ${esc(d.org)}, ${esc(d.k)}${d.d ? `, 기준일 ${esc(d.d)} (${esc(d.db)})` : ', 기준일 확인 못 함'}</p>
+  out.innerHTML = `<button type="button" id="back">뒤로</button><h2 style="margin-top:14px">${src(d)}${esc(d.n)}</h2>${d.w ? `<p class="where">위치: ${esc(d.w)}</p>` : ''}<p>${tag(d.s)} ${esc(d.org)}, ${esc(d.k)}${d.d ? `, 기준일 ${esc(d.d)} (${esc(d.db)})` : ', 기준일 확인 못 함'}</p>
   ${d.m ? `<p>${esc(d.m)}</p>` : ''}<div class="adminbox"><span class="tag no">관리자 전용</span> ${role === 'admin' ? srcLink(id) : '<a href="#origin">원본 규정 확인</a>'}</div>${d.ocr ? '<p class="note">스캔 문서를 글자로 바꾼 것이라 틀린 글자가 있을 수 있습니다. 금액과 날짜는 원본에서 확인하세요.</p>' : ''}
   <div class="card" id="doctext">${d.z ? '<span class="work">본문을 불러오는 중입니다.</span>' : '글자로 옮긴 본문이 없습니다. 원본 파일을 확인하세요.'}</div>`;
   $('back').onclick = () => history.length > 1 ? history.back() : (location.hash = 'find'); scrollTo(0, 0);
